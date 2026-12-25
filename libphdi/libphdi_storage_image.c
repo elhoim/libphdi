@@ -307,6 +307,7 @@ int libphdi_storage_image_read_block_allocation_table(
 	ssize_t read_count                                    = 0;
 	off64_t file_offset                                   = 0;
 	off64_t logical_offset                                = 0;
+	uint64_t table_value_size                             = 0;
 	uint32_t block_allocation_table_entry                 = 0;
 	int leaf_value_index                                  = 0;
 
@@ -463,6 +464,8 @@ int libphdi_storage_image_read_block_allocation_table(
 
 		goto on_error;
 	}
+	table_value_size = (uint64_t) storage_image->sparse_image_header->sectors_per_allocation_table_value * 512;
+
 	while( data_offset < block_allocation_table_data_size )
 	{
 		byte_stream_copy_to_uint32_little_endian(
@@ -473,7 +476,18 @@ int libphdi_storage_image_read_block_allocation_table(
 
 		if( block_allocation_table_entry != 0 )
 		{
-			file_offset = (off64_t) block_allocation_table_entry * 512;
+			if( (uint64_t) block_allocation_table_entry > ( (uint64_t) INT64_MAX / table_value_size ) )
+			{
+				libcerror_error_set(
+				 error,
+				 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+				 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+				 "%s: invalid block allocation table entry value out of bounds.",
+				 function );
+
+				goto on_error;
+			}
+			file_offset = (off64_t) ( block_allocation_table_entry * table_value_size );
 
 #if defined( HAVE_DEBUG_OUTPUT )
 			if( libcnotify_verbose != 0 )

@@ -295,7 +295,9 @@ Contains the sector number of the start of the image data relatative from the st
 
 A sector is considered 512 bytes.
 
-TODO: determine if "WithouFreSpacExt" is used for 2T extended storage data image files
+The signature determines the unit of the block allocation table entries. The
+"WithouFreSpacExt" (extended) signature allows for storage data image files that
+are larger than 2 TiB.
 
 ==== Block allocation table
 
@@ -311,6 +313,10 @@ An entry in the table represent a 32-bit sector number, of the block of image
 data in the sparse storage data image file, that corresponding to the logical
 offset in the disk image. For example block allocation table entry 0
 corresponds to disk image offset 0.
+
+If the signature is "WithouFreSpacExt" an entry in the table represents a
+32-bit block number instead of a sector number, where the offset in the sparse
+storage data image file is: block number x block size x 512.
 
 A value of 0x800 represents sparse storage data image file offset 0x100000
 (0x800 x 512).

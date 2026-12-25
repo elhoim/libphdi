@@ -34,6 +34,9 @@
 const uint8_t phdi_sparse_image_signature[ 16 ] = {
 	'W', 'i', 't', 'h', 'o', 'u', 't', 'F', 'r', 'e', 'e', 'S', 'p', 'a', 'c', 'e' };
 
+const uint8_t phdi_sparse_image_extended_signature[ 16 ] = {
+	'W', 'i', 't', 'h', 'o', 'u', 'F', 'r', 'e', 'S', 'p', 'a', 'c', 'E', 'x', 't' };
+
 /* Creates sparse image header
  * Make sure the value sparse_image_header is referencing, is set to NULL
  * Returns 1 if successful or -1 on error
@@ -204,13 +207,25 @@ int libphdi_sparse_image_header_read_data(
 		 0 );
 	}
 #endif
-	/* TODO add support for "WithouFreSpacExt"
-	 */
+	byte_stream_copy_to_uint32_little_endian(
+	 ( (phdi_sparse_image_header_t *) data )->block_size,
+	 sparse_image_header->block_size );
 
 	if( memory_compare(
 	     ( (phdi_sparse_image_header_t *) data )->signature,
 	     phdi_sparse_image_signature,
-	     16 ) != 0 )
+	     16 ) == 0 )
+	{
+		sparse_image_header->sectors_per_allocation_table_value = 1;
+	}
+	else if( memory_compare(
+	          ( (phdi_sparse_image_header_t *) data )->signature,
+	          phdi_sparse_image_extended_signature,
+	          16 ) == 0 )
+	{
+		sparse_image_header->sectors_per_allocation_table_value = sparse_image_header->block_size;
+	}
+	else
 	{
 		libcerror_error_set(
 		 error,
@@ -224,10 +239,6 @@ int libphdi_sparse_image_header_read_data(
 	byte_stream_copy_to_uint32_little_endian(
 	 ( (phdi_sparse_image_header_t *) data )->format_version,
 	 format_version );
-
-	byte_stream_copy_to_uint32_little_endian(
-	 ( (phdi_sparse_image_header_t *) data )->block_size,
-	 sparse_image_header->block_size );
 
 	byte_stream_copy_to_uint32_little_endian(
 	 ( (phdi_sparse_image_header_t *) data )->number_of_allocation_table_entries,
