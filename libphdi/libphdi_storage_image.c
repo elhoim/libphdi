@@ -476,7 +476,9 @@ int libphdi_storage_image_read_block_allocation_table(
 
 		if( block_allocation_table_entry != 0 )
 		{
-			if( (uint64_t) block_allocation_table_entry > ( (uint64_t) INT64_MAX / table_value_size ) )
+			/* Make sure the end of the block does not exceed the maximum file offset
+			 */
+			if( (uint64_t) block_allocation_table_entry > ( ( (uint64_t) INT64_MAX - block_size ) / table_value_size ) )
 			{
 				libcerror_error_set(
 				 error,
