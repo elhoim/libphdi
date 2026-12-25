@@ -764,6 +764,339 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libphdi_storage_image_read_block_allocation_table function with an extended sparse image,
+ * where the block allocation table contains block numbers
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_storage_image_read_extended_block_allocation_table(
+     void )
+{
+	uint8_t extended_data[ 80 ];
+
+	libbfio_pool_t *file_io_pool                 = NULL;
+	libcerror_error_t *error                     = NULL;
+	libphdi_block_descriptor_t *block_descriptor = NULL;
+	libphdi_storage_image_t *storage_image       = NULL;
+	off64_t block_offset                         = 0;
+	int result                                   = 0;
+
+	/* Initialize test
+	 */
+	if( memory_copy(
+	     extended_data,
+	     phdi_test_storage_image_data1,
+	     80 ) == NULL )
+	{
+		goto on_error;
+	}
+	if( memory_copy(
+	     extended_data,
+	     "WithouFreSpacExt",
+	     16 ) == NULL )
+	{
+		goto on_error;
+	}
+	result = libphdi_storage_image_initialize(
+	          &storage_image,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = phdi_test_storage_image_open_file_io_pool(
+	          &file_io_pool,
+	          extended_data,
+	          80,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test regular case
+	 */
+	result = libphdi_storage_image_read_file_header(
+	          storage_image,
+	          file_io_pool,
+	          0,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libphdi_storage_image_read_block_allocation_table(
+	          storage_image,
+	          file_io_pool,
+	          0,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libphdi_storage_image_get_block_descriptor_at_offset(
+	          storage_image,
+	          4096,
+	          &block_descriptor,
+	          &block_offset,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "block_descriptor",
+	 block_descriptor );
+
+	PHDI_TEST_ASSERT_EQUAL_INT64(
+	 "block_descriptor->file_offset",
+	 block_descriptor->file_offset,
+	 (int64_t) 8 * 2048 );
+
+	/* Clean up
+	 */
+	result = libphdi_storage_image_free(
+	          &storage_image,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_free(
+	          &file_io_pool,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( storage_image != NULL )
+	{
+		libphdi_storage_image_free(
+		 &storage_image,
+		 NULL );
+	}
+	if( file_io_pool != NULL )
+	{
+		libbfio_pool_free(
+		 &file_io_pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libphdi_storage_image_read_block_allocation_table function with an extended sparse image,
+ * where the block size is 0xffffffff sectors
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_storage_image_read_extended_block_allocation_table_bounds(
+     uint32_t block_allocation_table_entry,
+     int expected_result )
+{
+	uint8_t extended_data[ 80 ];
+
+	libbfio_pool_t *file_io_pool           = NULL;
+	libcerror_error_t *error               = NULL;
+	libphdi_storage_image_t *storage_image = NULL;
+	int result                             = 0;
+
+	/* Initialize test
+	 */
+	if( memory_copy(
+	     extended_data,
+	     phdi_test_storage_image_data1,
+	     80 ) == NULL )
+	{
+		goto on_error;
+	}
+	if( memory_copy(
+	     extended_data,
+	     "WithouFreSpacExt",
+	     16 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint32_little_endian(
+	 &( extended_data[ 28 ] ),
+	 0xffffffffUL );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( extended_data[ 64 ] ),
+	 block_allocation_table_entry );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( extended_data[ 72 ] ),
+	 0 );
+
+	result = libphdi_storage_image_initialize(
+	          &storage_image,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = phdi_test_storage_image_open_file_io_pool(
+	          &file_io_pool,
+	          extended_data,
+	          80,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libphdi_storage_image_read_file_header(
+	          storage_image,
+	          file_io_pool,
+	          0,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test if a block that ends after the maximum file offset is not supported
+	 */
+	result = libphdi_storage_image_read_block_allocation_table(
+	          storage_image,
+	          file_io_pool,
+	          0,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 expected_result );
+
+	if( expected_result == 1 )
+	{
+		PHDI_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+	}
+	else
+	{
+		PHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Clean up
+	 */
+	result = libphdi_storage_image_free(
+	          &storage_image,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libbfio_pool_free(
+	          &file_io_pool,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( storage_image != NULL )
+	{
+		libphdi_storage_image_free(
+		 &storage_image,
+		 NULL );
+	}
+	if( file_io_pool != NULL )
+	{
+		libbfio_pool_free(
+		 &file_io_pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* Tests the libphdi_storage_image_read_segment_data and
  * libphdi_storage_image_seek_segment_offset functions
  * Returns 1 if successful or 0 if not
@@ -934,6 +1267,22 @@ int main(
 	PHDI_TEST_RUN(
 	 "libphdi_storage_image_read_and_get",
 	 phdi_test_storage_image_read_and_get );
+
+	PHDI_TEST_RUN(
+	 "libphdi_storage_image_read_block_allocation_table",
+	 phdi_test_storage_image_read_extended_block_allocation_table );
+
+	PHDI_TEST_RUN_WITH_ARGS(
+	 "libphdi_storage_image_read_block_allocation_table",
+	 phdi_test_storage_image_read_extended_block_allocation_table_bounds,
+	 0x003fffffUL,
+	 1 );
+
+	PHDI_TEST_RUN_WITH_ARGS(
+	 "libphdi_storage_image_read_block_allocation_table",
+	 phdi_test_storage_image_read_extended_block_allocation_table_bounds,
+	 0x00400000UL,
+	 -1 );
 
 	PHDI_TEST_RUN(
 	 "libphdi_storage_image_segment_io",
