@@ -1,7 +1,7 @@
 TODO:
 * add snapshot image support
   * add read seek functions to snapshot
-  * expose snaphots in phdimount
+  * expose snapshots in phdimount
 * replace block tree by flat lookup table
 
 20151219

@@ -22,4 +22,6 @@ coverage:
     - "libfguid/*"
     - "libfvalue/*"
     - "libuna/*"
+    - "libphdi/libphdi_xml_parser.[ch]"
+    - "libphdi/libphdi_xml_scanner.c"
     - "tests/*"

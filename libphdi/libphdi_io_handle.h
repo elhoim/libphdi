@@ -36,7 +36,7 @@ typedef struct libphdi_io_handle libphdi_io_handle_t;
 
 struct libphdi_io_handle
 {
-	/* Value to indicate if abort was signalled
+	/* Value to indicate if abort was signaled
 	 */
 	int abort;
 };

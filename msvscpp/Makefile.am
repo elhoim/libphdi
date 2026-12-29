@@ -30,9 +30,14 @@ MSVSCPP_FILES = \
 	phdi_test_image_values/phdi_test_image_values.vcproj \
 	phdi_test_io_handle/phdi_test_io_handle.vcproj \
 	phdi_test_notify/phdi_test_notify.vcproj \
+	phdi_test_snapshot/phdi_test_snapshot.vcproj \
 	phdi_test_snapshot_values/phdi_test_snapshot_values.vcproj \
+	phdi_test_sparse_image_header/phdi_test_sparse_image_header.vcproj \
+	phdi_test_storage_image/phdi_test_storage_image.vcproj \
 	phdi_test_support/phdi_test_support.vcproj \
 	phdi_test_system_string/phdi_test_system_string.vcproj \
+	phdi_test_uuid_string/phdi_test_uuid_string.vcproj \
+	phdi_test_xml_attribute/phdi_test_xml_attribute.vcproj \
 	phdi_test_xml_tag/phdi_test_xml_tag.vcproj \
 	phdiinfo/phdiinfo.vcproj \
 	phdimount/phdimount.vcproj \

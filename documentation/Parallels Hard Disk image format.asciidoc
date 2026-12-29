@@ -87,7 +87,7 @@ The Parallels Hard Disk Image (PHDI) format support multiple disk types:
 == Descriptor file
 
 The DiskDescriptor.xml and its backup (DiskDescriptor.xml.Backup) contain
-the "Parallels_disk_image" XML element tha consists of the following values:
+the "Parallels_disk_image" XML element that consists of the following values:
 
 [cols="1,5",options="header"]
 |===
@@ -289,7 +289,7 @@ The sparse storage data image file is 64 bytes of size and consists of:
 | 44 | 4 | | [yellow-background]*Unknown (Creator?)* +
 Seen: "\x00\x00\x00\x00", "pd17", "pd22"
 | 48 | 4 | | Image data start sector number +
-Contains the sector number of the start of the image data relatative from the start of the sparse storage data image file
+Contains the sector number of the start of the image data relative from the start of the sparse storage data image file
 | 52 | 12 | | [yellow-background]*Unknown (padding)*
 |===
 
