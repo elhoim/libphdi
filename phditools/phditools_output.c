@@ -130,10 +130,10 @@ void phditools_output_version_fprint(
 	{
 		return;
 	}
-        fprintf(
+	fprintf(
 	 stream,
 	 "%s %s\n\n",
-         program,
+	 program,
 	 LIBPHDI_VERSION_STRING );
 }
 
@@ -151,10 +151,10 @@ void phditools_output_version_detailed_fprint(
 	{
 		return;
 	}
-        fprintf(
+	fprintf(
 	 stream,
 	 "%s %s (libphdi %s",
-         program,
+	 program,
 	 LIBPHDI_VERSION_STRING,
 	 LIBPHDI_VERSION_STRING );
 
@@ -168,7 +168,7 @@ void phditools_output_version_detailed_fprint(
 	 ", libbfio %s",
 	 LIBBFIO_VERSION_STRING );
 
-        fprintf(
+	fprintf(
 	 stream,
 	 ")\n\n" );
 }

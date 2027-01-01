@@ -1770,6 +1770,284 @@ on_error:
 	return( 0 );
 }
 
+/* Tests malformed XML values across disk parameters, storage data and snapshots
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_disk_descriptor_xml_file_malformed_values(
+     void )
+{
+	const char *bad_disk_param_xmls[ 7 ] = {
+		"<?xml version='1.0'?><Parallels_disk_image><Disk_Parameters><Disk_size>abc</Disk_size></Disk_Parameters></Parallels_disk_image>\n",
+		"<?xml version='1.0'?><Parallels_disk_image><Disk_Parameters><Cylinders>abc</Cylinders></Disk_Parameters></Parallels_disk_image>\n",
+		"<?xml version='1.0'?><Parallels_disk_image><Disk_Parameters><Heads>abc</Heads></Disk_Parameters></Parallels_disk_image>\n",
+		"<?xml version='1.0'?><Parallels_disk_image><Disk_Parameters><Sectors>abc</Sectors></Disk_Parameters></Parallels_disk_image>\n",
+		"<?xml version='1.0'?><Parallels_disk_image><Disk_Parameters><Padding>abc</Padding></Disk_Parameters></Parallels_disk_image>\n",
+		"<?xml version='1.0'?><Parallels_disk_image><Disk_Parameters><LogicSectorSize>abc</LogicSectorSize></Disk_Parameters></Parallels_disk_image>\n",
+		"<?xml version='1.0'?><Parallels_disk_image><Disk_Parameters><PhysicalSectorSize>abc</PhysicalSectorSize></Disk_Parameters></Parallels_disk_image>\n"
+	};
+	const char *bad_storage_xmls[ 6 ] = {
+		"<?xml version='1.0'?><Parallels_disk_image><StorageData><Storage><Start>abc</Start></Storage></StorageData></Parallels_disk_image>\n",
+		"<?xml version='1.0'?><Parallels_disk_image><StorageData><Storage><End>abc</End></Storage></StorageData></Parallels_disk_image>\n",
+		"<?xml version='1.0'?><Parallels_disk_image><StorageData><Storage><Blocksize>abc</Blocksize></Storage></StorageData></Parallels_disk_image>\n",
+		"<?xml version='1.0'?><Parallels_disk_image><StorageData><Storage><Blocksize>512</Blocksize></Storage></StorageData></Parallels_disk_image>\n",
+		"<?xml version='1.0'?><Parallels_disk_image><StorageData><Storage><Start>0</Start><End>4</End><Image><GUID>bad-guid</GUID></Image></Storage></StorageData></Parallels_disk_image>\n",
+		"<?xml version='1.0'?><Parallels_disk_image><StorageData><Storage><Start>0</Start><End>4</End><Image><Type></Type></Image></Storage></StorageData></Parallels_disk_image>\n"
+	};
+	const char *bad_snapshot_xmls[ 2 ] = {
+		"<?xml version='1.0'?><Parallels_disk_image><Snapshots><Shot><GUID>bad-guid</GUID></Shot></Snapshots></Parallels_disk_image>\n",
+		"<?xml version='1.0'?><Parallels_disk_image><Snapshots><Shot><ParentGUID>bad-guid</ParentGUID></Shot></Snapshots></Parallels_disk_image>\n"
+	};
+
+	libcdata_array_t *extents_array                              = NULL;
+	libcdata_array_t *snapshots_array                            = NULL;
+	libcerror_error_t *error                                     = NULL;
+	libphdi_disk_descriptor_xml_file_t *disk_descriptor_xml_file = NULL;
+	libphdi_disk_parameters_t *disk_parameters                   = NULL;
+	int case_index                                               = 0;
+	int result                                                   = 0;
+
+	for( case_index = 0;
+	     case_index < 7;
+	     case_index++ )
+	{
+		result = libphdi_disk_descriptor_xml_file_initialize(
+		          &disk_descriptor_xml_file,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libphdi_disk_parameters_initialize(
+		          &disk_parameters,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = phdi_test_disk_descriptor_xml_file_read_string(
+		          disk_descriptor_xml_file,
+		          bad_disk_param_xmls[ case_index ],
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libphdi_disk_descriptor_xml_file_get_disk_parameters(
+		          disk_descriptor_xml_file,
+		          disk_parameters,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libphdi_disk_parameters_free(
+		          &disk_parameters,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libphdi_disk_descriptor_xml_file_free(
+		          &disk_descriptor_xml_file,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	for( case_index = 0;
+	     case_index < 6;
+	     case_index++ )
+	{
+		result = libphdi_disk_descriptor_xml_file_initialize(
+		          &disk_descriptor_xml_file,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libcdata_array_initialize(
+		          &extents_array,
+		          0,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = phdi_test_disk_descriptor_xml_file_read_string(
+		          disk_descriptor_xml_file,
+		          bad_storage_xmls[ case_index ],
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libphdi_disk_descriptor_xml_file_get_storage_data(
+		          disk_descriptor_xml_file,
+		          extents_array,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libcdata_array_free(
+		          &extents_array,
+		          (int (*)(intptr_t **, libcerror_error_t **)) &libphdi_extent_values_free,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libphdi_disk_descriptor_xml_file_free(
+		          &disk_descriptor_xml_file,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	for( case_index = 0;
+	     case_index < 2;
+	     case_index++ )
+	{
+		result = libphdi_disk_descriptor_xml_file_initialize(
+		          &disk_descriptor_xml_file,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libcdata_array_initialize(
+		          &snapshots_array,
+		          0,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = phdi_test_disk_descriptor_xml_file_read_string(
+		          disk_descriptor_xml_file,
+		          bad_snapshot_xmls[ case_index ],
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libphdi_disk_descriptor_xml_file_get_snapshots(
+		          disk_descriptor_xml_file,
+		          snapshots_array,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libcdata_array_free(
+		          &snapshots_array,
+		          (int (*)(intptr_t **, libcerror_error_t **)) &libphdi_snapshot_values_free,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libphdi_disk_descriptor_xml_file_free(
+		          &disk_descriptor_xml_file,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( snapshots_array != NULL )
+	{
+		libcdata_array_free(
+		 &snapshots_array,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libphdi_snapshot_values_free,
+		 NULL );
+	}
+	if( extents_array != NULL )
+	{
+		libcdata_array_free(
+		 &extents_array,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libphdi_extent_values_free,
+		 NULL );
+	}
+	if( disk_parameters != NULL )
+	{
+		libphdi_disk_parameters_free(
+		 &disk_parameters,
+		 NULL );
+	}
+	if( disk_descriptor_xml_file != NULL )
+	{
+		libphdi_disk_descriptor_xml_file_free(
+		 &disk_descriptor_xml_file,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -1824,6 +2102,10 @@ int main(
 	PHDI_TEST_RUN(
 	 "libphdi_disk_descriptor_xml_file_set_root_tag",
 	 phdi_test_disk_descriptor_xml_file_set_root_tag );
+
+	PHDI_TEST_RUN(
+	 "libphdi_disk_descriptor_xml_file_malformed_values",
+	 phdi_test_disk_descriptor_xml_file_malformed_values );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 

@@ -149,6 +149,7 @@ stamp-h[1-9]
 /tests/phdi_test_block_tree
 /tests/phdi_test_block_tree_node
 /tests/phdi_test_data_files
+/tests/phdi_test_debug
 /tests/phdi_test_disk_descriptor_xml_file
 /tests/phdi_test_disk_parameters
 /tests/phdi_test_error
@@ -166,6 +167,14 @@ stamp-h[1-9]
 /tests/phdi_test_storage_image
 /tests/phdi_test_support
 /tests/phdi_test_system_string
+/tests/phdi_test_tools_byte_size_string
+/tests/phdi_test_tools_getopt
+/tests/phdi_test_tools_info_handle
+/tests/phdi_test_tools_mount_file_entry
+/tests/phdi_test_tools_mount_file_system
+/tests/phdi_test_tools_mount_handle
+/tests/phdi_test_tools_output
+/tests/phdi_test_tools_signal
 /tests/phdi_test_uuid_string
 /tests/phdi_test_xml_attribute
 /tests/phdi_test_xml_tag

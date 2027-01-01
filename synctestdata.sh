@@ -10,7 +10,7 @@ mkdir -p "${TESTS_INPUT_DIRECTORY}/${TEST_SET}/hfsplus.hdd"
 for TEST_FILE in ${TEST_FILES}
 do
 	# URL escape the { and } characters in the name of a test file.
-	URL_TEST_FILE=`echo ${TEST_FILE} | sed 's/{/%7B/g;s/}/%7D/g'`
+	URL_TEST_FILE=$(echo "${TEST_FILE}" | sed 's/{/%7B/g;s/}/%7D/g')
 
 	URL="https://raw.githubusercontent.com/log2timeline/dfvfs/refs/heads/main/test_data/hfsplus.hdd/${URL_TEST_FILE}"
 

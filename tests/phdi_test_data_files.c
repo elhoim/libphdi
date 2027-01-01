@@ -1037,6 +1037,11 @@ int phdi_test_data_files_get_extent_data_file_path(
 	size_t path_size                     = 0;
 	int result                           = 0;
 
+#if defined( HAVE_PHDI_TEST_MEMORY )
+	int number_of_malloc_fail_tests      = 6;
+	int test_number                      = 0;
+#endif
+
 	/* Initialize test
 	 */
 	result = libphdi_data_files_initialize(
@@ -1310,6 +1315,54 @@ int phdi_test_data_files_get_extent_data_file_path(
 	libcerror_error_free(
 	 &error );
 
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	for( test_number = 0;
+	     test_number < number_of_malloc_fail_tests;
+	     test_number++ )
+	{
+		phdi_test_malloc_attempts_before_fail = test_number;
+
+		result = libphdi_data_files_get_extent_data_file_path(
+		          data_files,
+		          image_values,
+		          &path,
+		          &path_size,
+		          &error );
+
+		if( phdi_test_malloc_attempts_before_fail != -1 )
+		{
+			phdi_test_malloc_attempts_before_fail = -1;
+
+			if( path != NULL )
+			{
+				memory_free(
+				 path );
+
+				path = NULL;
+			}
+		}
+		else
+		{
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			PHDI_TEST_ASSERT_IS_NULL(
+			 "path",
+			 path );
+
+			PHDI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
 	/* Clean up
 	 */
 	result = libphdi_image_values_free(
@@ -1384,6 +1437,11 @@ int phdi_test_data_files_get_extent_data_file_path_wide(
 	wchar_t *path                        = NULL;
 	size_t path_size                     = 0;
 	int result                           = 0;
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+	int number_of_malloc_fail_tests      = 6;
+	int test_number                      = 0;
+#endif
 
 	/* Initialize test
 	 */
@@ -1658,6 +1716,54 @@ int phdi_test_data_files_get_extent_data_file_path_wide(
 
 	libcerror_error_free(
 	 &error );
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	for( test_number = 0;
+	     test_number < number_of_malloc_fail_tests;
+	     test_number++ )
+	{
+		phdi_test_malloc_attempts_before_fail = test_number;
+
+		result = libphdi_data_files_get_extent_data_file_path_wide(
+		          data_files,
+		          image_values,
+		          &path,
+		          &path_size,
+		          &error );
+
+		if( phdi_test_malloc_attempts_before_fail != -1 )
+		{
+			phdi_test_malloc_attempts_before_fail = -1;
+
+			if( path != NULL )
+			{
+				memory_free(
+				 path );
+
+				path = NULL;
+			}
+		}
+		else
+		{
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			PHDI_TEST_ASSERT_IS_NULL(
+			 "path",
+			 path );
+
+			PHDI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
 
 	/* Clean up
 	 */

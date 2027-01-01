@@ -320,6 +320,22 @@ int phdi_test_check_file_signature(
 	libcerror_error_free(
 	 &error );
 
+	result = libphdi_check_file_signature(
+	          "nonexistent_phdi_test_file.xml",
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
 	if( source != NULL )
 	{
 #if defined( HAVE_PHDI_TEST_MEMORY )
@@ -444,6 +460,22 @@ int phdi_test_check_file_signature_wide(
 	libcerror_error_free(
 	 &error );
 
+	result = libphdi_check_file_signature_wide(
+	          L"nonexistent_phdi_test_file.xml",
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
 	if( source != NULL )
 	{
 #if defined( HAVE_PHDI_TEST_MEMORY )
@@ -499,6 +531,7 @@ int phdi_test_check_file_signature_file_io_handle(
 
 	libbfio_handle_t *file_io_handle = NULL;
 	libcerror_error_t *error         = NULL;
+	void *memcpy_result              = NULL;
 	void *memset_result              = NULL;
 	size_t source_length             = 0;
 	int result                       = 0;
@@ -740,13 +773,14 @@ int phdi_test_check_file_signature_file_io_handle(
 
 	/* Test check file signature with WithoutFreeSpace header
 	 */
-	if( memory_copy(
-	     empty_block,
-	     "WithoutFreeSpace",
-	     16 ) == NULL )
-	{
-		goto on_error;
-	}
+	memcpy_result = memory_copy(
+	                 empty_block,
+	                 "WithoutFreeSpace",
+	                 16 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
 
 	result = phdi_test_open_file_io_handle(
 	          &file_io_handle,
@@ -783,13 +817,14 @@ int phdi_test_check_file_signature_file_io_handle(
 
 	/* Test check file signature with WithouFreSpacExt header
 	 */
-	if( memory_copy(
-	     empty_block,
-	     "WithouFreSpacExt",
-	     16 ) == NULL )
-	{
-		goto on_error;
-	}
+	memcpy_result = memory_copy(
+	                 empty_block,
+	                 "WithouFreSpacExt",
+	                 16 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
 
 	result = phdi_test_open_file_io_handle(
 	          &file_io_handle,
@@ -826,20 +861,23 @@ int phdi_test_check_file_signature_file_io_handle(
 
 	/* Test check file signature with XML footer
 	 */
-	if( memory_set(
-	     empty_block,
-	     ' ',
-	     64 ) == NULL )
-	{
-		goto on_error;
-	}
-	if( memory_copy(
-	     &( empty_block[ 40 ] ),
-	     "</Parallels_disk_image>\n",
-	     24 ) == NULL )
-	{
-		goto on_error;
-	}
+	memset_result = memory_set(
+	                 empty_block,
+	                 ' ',
+	                 64 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	memcpy_result = memory_copy(
+	                 &( empty_block[ 40 ] ),
+	                 "</Parallels_disk_image>\n",
+	                 24 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
 
 	result = phdi_test_open_file_io_handle(
 	          &file_io_handle,
@@ -891,6 +929,64 @@ on_error:
 	return( 0 );
 }
 
+/* Creates a synthetic PHDI XML fixture file for signature testing
+ * Returns 1 if successful or 0 if not
+ */
+static int phdi_test_support_create_synthetic_fixture(
+            void )
+{
+	const char *xml_data =
+		"<?xml version='1.0' encoding='UTF-8'?>\n"
+		"<Parallels_disk_image Version=\"1.0\">\n"
+		"</Parallels_disk_image>\n";
+
+	FILE *file_stream    = NULL;
+	size_t write_count   = 0;
+	size_t xml_length    = 0;
+	int result           = 0;
+
+	file_stream = file_stream_open(
+	               "phdi_test_support_fixture.xml",
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	xml_length = narrow_string_length(
+	              xml_data );
+
+	write_count = file_stream_write(
+	               file_stream,
+	               xml_data,
+	               xml_length );
+
+	PHDI_TEST_ASSERT_EQUAL_SIZE(
+	 "write_count",
+	 write_count,
+	 xml_length );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	return( 1 );
+
+on_error:
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -903,8 +999,10 @@ int main(
      char * const argv[] )
 #endif
 {
-	system_character_t *source = NULL;
-	system_integer_t option    = 0;
+	system_character_t *source    = NULL;
+	system_integer_t option       = 0;
+	int created_synthetic_fixture = 0;
+	int result                    = 0;
 
 	while( ( option = phdi_test_getopt(
 	                   argc,
@@ -926,6 +1024,18 @@ int main(
 	if( optind < argc )
 	{
 		source = argv[ optind ];
+	}
+	else
+	{
+		result = phdi_test_support_create_synthetic_fixture();
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		created_synthetic_fixture = 1;
+		source                    = _SYSTEM_STRING( "phdi_test_support_fixture.xml" );
 	}
 	PHDI_TEST_RUN(
 	 "libphdi_get_version",
@@ -974,9 +1084,19 @@ int main(
 
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
 
+	if( created_synthetic_fixture != 0 )
+	{
+		remove(
+		 "phdi_test_support_fixture.xml" );
+	}
 	return( EXIT_SUCCESS );
 
 on_error:
+	if( created_synthetic_fixture != 0 )
+	{
+		remove(
+		 "phdi_test_support_fixture.xml" );
+	}
 	return( EXIT_FAILURE );
 }
 

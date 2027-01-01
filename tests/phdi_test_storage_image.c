@@ -904,6 +904,237 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libphdi_storage_image_read_element_data function
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_storage_image_read_element_data(
+     void )
+{
+	uint8_t invalid_data[ 16 ] = { 0 };
+
+	libbfio_pool_t *file_io_pool = NULL;
+	libcerror_error_t *error     = NULL;
+	int result                   = 0;
+
+	/* Test error cases with NULL file IO pool
+	 */
+	result = libphdi_storage_image_read_element_data(
+	          NULL,
+	          NULL,
+	          NULL,
+	          NULL,
+	          0,
+	          0,
+	          80,
+	          0,
+	          0,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test error case with valid image but NULL element
+	 */
+	result = phdi_test_storage_image_open_file_io_pool(
+	          &file_io_pool,
+	          phdi_test_storage_image_data1,
+	          80,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_storage_image_read_element_data(
+	          NULL,
+	          file_io_pool,
+	          NULL,
+	          NULL,
+	          0,
+	          0,
+	          80,
+	          0,
+	          0,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_pool_free(
+	          &file_io_pool,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test error case with truncated header
+	 */
+	result = phdi_test_storage_image_open_file_io_pool(
+	          &file_io_pool,
+	          invalid_data,
+	          16,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_storage_image_read_element_data(
+	          NULL,
+	          file_io_pool,
+	          NULL,
+	          NULL,
+	          0,
+	          0,
+	          16,
+	          0,
+	          0,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_pool_free(
+	          &file_io_pool,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test error case with valid header but truncated BAT
+	 */
+	result = phdi_test_storage_image_open_file_io_pool(
+	          &file_io_pool,
+	          phdi_test_storage_image_data1,
+	          64,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_storage_image_read_element_data(
+	          NULL,
+	          file_io_pool,
+	          NULL,
+	          NULL,
+	          0,
+	          0,
+	          64,
+	          0,
+	          0,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_pool_free(
+	          &file_io_pool,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	/* Test libphdi_storage_image_read_element_data with malloc failing
+	 */
+	phdi_test_malloc_attempts_before_fail = 0;
+
+	result = libphdi_storage_image_read_element_data(
+	          NULL,
+	          NULL,
+	          NULL,
+	          NULL,
+	          0,
+	          0,
+	          80,
+	          0,
+	          0,
+	          &error );
+
+	if( phdi_test_malloc_attempts_before_fail != -1 )
+	{
+		phdi_test_malloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_pool != NULL )
+	{
+		libbfio_pool_free(
+		 &file_io_pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -938,6 +1169,10 @@ int main(
 	PHDI_TEST_RUN(
 	 "libphdi_storage_image_segment_io",
 	 phdi_test_storage_image_segment_io );
+
+	PHDI_TEST_RUN(
+	 "libphdi_storage_image_read_element_data",
+	 phdi_test_storage_image_read_element_data );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 

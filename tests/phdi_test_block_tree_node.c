@@ -33,6 +33,7 @@
 #include "phdi_test_memory.h"
 #include "phdi_test_unused.h"
 
+#include "../libphdi/libphdi_block_descriptor.h"
 #include "../libphdi/libphdi_block_tree_node.h"
 
 #if defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT )
@@ -48,18 +49,58 @@ int phdi_test_block_tree_node_initialize(
 	int result                                 = 0;
 
 #if defined( HAVE_PHDI_TEST_MEMORY )
-	int number_of_malloc_fail_tests            = 1;
+	int number_of_malloc_fail_tests            = 3;
 	int number_of_memset_fail_tests            = 1;
 	int test_number                            = 0;
 #endif
 
-	/* Test block_tree_node initialization
+	/* Test block_tree_node initialization (leaf node)
 	 */
 	result = libphdi_block_tree_node_initialize(
 	          &block_tree_node,
 	          0,
 	          1024,
 	          256,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "block_tree_node",
+	 block_tree_node );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libphdi_block_tree_node_free(
+	          &block_tree_node,
+	          NULL,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "block_tree_node",
+	 block_tree_node );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test block_tree_node initialization (branch node)
+	 */
+	result = libphdi_block_tree_node_initialize(
+	          &block_tree_node,
+	          0,
+	          1024 * 1024,
+	          512,
 	          &error );
 
 	PHDI_TEST_ASSERT_EQUAL_INT(
@@ -124,6 +165,82 @@ int phdi_test_block_tree_node_initialize(
 	          &error );
 
 	block_tree_node = NULL;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_initialize(
+	          &block_tree_node,
+	          -1,
+	          1024,
+	          256,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_initialize(
+	          &block_tree_node,
+	          0,
+	          0,
+	          256,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_initialize(
+	          &block_tree_node,
+	          1024,
+	          (size64_t) INT64_MAX,
+	          256,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_initialize(
+	          &block_tree_node,
+	          0,
+	          1024,
+	          0,
+	          &error );
 
 	PHDI_TEST_ASSERT_EQUAL_INT(
 	 "result",
@@ -290,6 +407,733 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libphdi_block_tree_node_get_sub_node_at_offset and
+ * libphdi_block_tree_node_set_sub_node_at_offset functions
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_block_tree_node_sub_node_at_offset(
+     void )
+{
+	libcerror_error_t *error                         = NULL;
+	libphdi_block_tree_node_t *branch_node           = NULL;
+	libphdi_block_tree_node_t *leaf_node             = NULL;
+	libphdi_block_tree_node_t *retrieved_sub_node    = NULL;
+	libphdi_block_tree_node_t *sub_node              = NULL;
+	int result                                       = 0;
+
+	/* Initialize test
+	 */
+	result = libphdi_block_tree_node_initialize(
+	          &branch_node,
+	          0,
+	          1024 * 1024,
+	          512,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "branch_node",
+	 branch_node );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libphdi_block_tree_node_initialize(
+	          &leaf_node,
+	          0,
+	          1024,
+	          256,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "leaf_node",
+	 leaf_node );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libphdi_block_tree_node_initialize(
+	          &sub_node,
+	          0,
+	          branch_node->sub_node_size,
+	          512,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "sub_node",
+	 sub_node );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test regular cases
+	 */
+	result = libphdi_block_tree_node_set_sub_node_at_offset(
+	          branch_node,
+	          0,
+	          sub_node,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	sub_node = NULL;
+
+	result = libphdi_block_tree_node_get_sub_node_at_offset(
+	          branch_node,
+	          0,
+	          &retrieved_sub_node,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "retrieved_sub_node",
+	 retrieved_sub_node );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test get_sub_node_at_offset error cases
+	 */
+	result = libphdi_block_tree_node_get_sub_node_at_offset(
+	          NULL,
+	          0,
+	          &retrieved_sub_node,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_get_sub_node_at_offset(
+	          leaf_node,
+	          0,
+	          &retrieved_sub_node,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_get_sub_node_at_offset(
+	          branch_node,
+	          -1,
+	          &retrieved_sub_node,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_get_sub_node_at_offset(
+	          branch_node,
+	          1024 * 1024,
+	          &retrieved_sub_node,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_get_sub_node_at_offset(
+	          branch_node,
+	          0,
+	          NULL,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test set_sub_node_at_offset error cases
+	 */
+	result = libphdi_block_tree_node_set_sub_node_at_offset(
+	          NULL,
+	          0,
+	          retrieved_sub_node,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_set_sub_node_at_offset(
+	          leaf_node,
+	          0,
+	          retrieved_sub_node,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_set_sub_node_at_offset(
+	          branch_node,
+	          -1,
+	          retrieved_sub_node,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_set_sub_node_at_offset(
+	          branch_node,
+	          1024 * 1024,
+	          retrieved_sub_node,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libphdi_block_tree_node_free(
+	          &leaf_node,
+	          NULL,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "leaf_node",
+	 leaf_node );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libphdi_block_tree_node_free(
+	          &branch_node,
+	          NULL,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "branch_node",
+	 branch_node );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( sub_node != NULL )
+	{
+		libphdi_block_tree_node_free(
+		 &sub_node,
+		 NULL,
+		 NULL );
+	}
+	if( leaf_node != NULL )
+	{
+		libphdi_block_tree_node_free(
+		 &leaf_node,
+		 NULL,
+		 NULL );
+	}
+	if( branch_node != NULL )
+	{
+		libphdi_block_tree_node_free(
+		 &branch_node,
+		 NULL,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libphdi_block_tree_node_get_leaf_value_at_offset and
+ * libphdi_block_tree_node_set_leaf_value_at_offset functions
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_block_tree_node_leaf_value_at_offset(
+     void )
+{
+	libcerror_error_t *error                           = NULL;
+	libphdi_block_descriptor_t *block_descriptor       = NULL;
+	libphdi_block_descriptor_t *retrieved_descriptor   = NULL;
+	libphdi_block_tree_node_t *branch_node             = NULL;
+	libphdi_block_tree_node_t *leaf_node               = NULL;
+	off64_t block_offset                               = 0;
+	int result                                         = 0;
+
+	/* Initialize test
+	 */
+	result = libphdi_block_tree_node_initialize(
+	          &branch_node,
+	          0,
+	          1024 * 1024,
+	          512,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "branch_node",
+	 branch_node );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libphdi_block_tree_node_initialize(
+	          &leaf_node,
+	          0,
+	          1024,
+	          256,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "leaf_node",
+	 leaf_node );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libphdi_block_descriptor_initialize(
+	          &block_descriptor,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "block_descriptor",
+	 block_descriptor );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test regular cases
+	 */
+	result = libphdi_block_tree_node_set_leaf_value_at_offset(
+	          leaf_node,
+	          256,
+	          block_descriptor,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	block_descriptor = NULL;
+
+	result = libphdi_block_tree_node_get_leaf_value_at_offset(
+	          leaf_node,
+	          300,
+	          &retrieved_descriptor,
+	          &block_offset,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "retrieved_descriptor",
+	 retrieved_descriptor );
+
+	PHDI_TEST_ASSERT_EQUAL_INT64(
+	 "block_offset",
+	 block_offset,
+	 (int64_t) 44 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test get_leaf_value_at_offset error cases
+	 */
+	result = libphdi_block_tree_node_get_leaf_value_at_offset(
+	          NULL,
+	          300,
+	          &retrieved_descriptor,
+	          &block_offset,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_get_leaf_value_at_offset(
+	          branch_node,
+	          300,
+	          &retrieved_descriptor,
+	          &block_offset,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_get_leaf_value_at_offset(
+	          leaf_node,
+	          -1,
+	          &retrieved_descriptor,
+	          &block_offset,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_get_leaf_value_at_offset(
+	          leaf_node,
+	          1024,
+	          &retrieved_descriptor,
+	          &block_offset,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_get_leaf_value_at_offset(
+	          leaf_node,
+	          300,
+	          &retrieved_descriptor,
+	          NULL,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_get_leaf_value_at_offset(
+	          leaf_node,
+	          300,
+	          NULL,
+	          &block_offset,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test set_leaf_value_at_offset error cases
+	 */
+	result = libphdi_block_tree_node_set_leaf_value_at_offset(
+	          NULL,
+	          256,
+	          retrieved_descriptor,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_set_leaf_value_at_offset(
+	          branch_node,
+	          256,
+	          retrieved_descriptor,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_set_leaf_value_at_offset(
+	          leaf_node,
+	          -1,
+	          retrieved_descriptor,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_tree_node_set_leaf_value_at_offset(
+	          leaf_node,
+	          1024,
+	          retrieved_descriptor,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libphdi_block_tree_node_free(
+	          &leaf_node,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libphdi_block_descriptor_free,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "leaf_node",
+	 leaf_node );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libphdi_block_tree_node_free(
+	          &branch_node,
+	          NULL,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "branch_node",
+	 branch_node );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( block_descriptor != NULL )
+	{
+		libphdi_block_descriptor_free(
+		 &block_descriptor,
+		 NULL );
+	}
+	if( leaf_node != NULL )
+	{
+		libphdi_block_tree_node_free(
+		 &leaf_node,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libphdi_block_descriptor_free,
+		 NULL );
+	}
+	if( branch_node != NULL )
+	{
+		libphdi_block_tree_node_free(
+		 &branch_node,
+		 NULL,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -317,6 +1161,14 @@ int main(
 	 "libphdi_block_tree_node_free",
 	 phdi_test_block_tree_node_free );
 
+	PHDI_TEST_RUN(
+	 "libphdi_block_tree_node_sub_node_at_offset",
+	 phdi_test_block_tree_node_sub_node_at_offset );
+
+	PHDI_TEST_RUN(
+	 "libphdi_block_tree_node_leaf_value_at_offset",
+	 phdi_test_block_tree_node_leaf_value_at_offset );
+
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
 	return( EXIT_SUCCESS );
@@ -326,4 +1178,3 @@ on_error:
 	return( EXIT_FAILURE );
 #endif
 }
-
