@@ -31,6 +31,7 @@
 #include "phdi_test_libphdi.h"
 #include "phdi_test_macros.h"
 #include "phdi_test_memory.h"
+#include "phdi_test_rwlock.h"
 #include "phdi_test_unused.h"
 
 #include "../libphdi/libphdi_snapshot.h"
@@ -755,6 +756,199 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_PHDI_TEST_RWLOCK )
+
+/* Calls a getter function of the snapshot
+ * Returns the result of the function
+ */
+static int phdi_test_snapshot_call_getter(
+            libphdi_snapshot_t *snapshot,
+            int function_index,
+            libcerror_error_t **error )
+{
+	uint8_t guid_data[ 16 ];
+
+	int result = 0;
+
+	switch( function_index )
+	{
+		case 0:
+			result = libphdi_snapshot_get_identifier(
+			          snapshot,
+			          guid_data,
+			          16,
+			          error );
+			break;
+
+		case 1:
+			result = libphdi_snapshot_get_parent_identifier(
+			          snapshot,
+			          guid_data,
+			          16,
+			          error );
+			break;
+
+		default:
+			result = 0;
+			break;
+	}
+	return( result );
+}
+
+/* Tests the libphdi_snapshot functions with the read/write lock failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_snapshot_lock_errors(
+     void )
+{
+	libcerror_error_t *error                   = NULL;
+	libphdi_snapshot_t *snapshot               = NULL;
+	libphdi_snapshot_values_t *snapshot_values = NULL;
+	int function_index                         = 0;
+	int lock_index                             = 0;
+	int result                                 = 0;
+
+	result = libphdi_snapshot_values_initialize(
+	          &snapshot_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* lock_index: 0 = grabbing the lock fails, 1 = releasing the lock fails
+	 */
+	for( function_index = 0;
+	     function_index < 2;
+	     function_index++ )
+	{
+		for( lock_index = 0;
+		     lock_index < 2;
+		     lock_index++ )
+		{
+			result = libphdi_snapshot_initialize(
+			          &snapshot,
+			          snapshot_values,
+			          &error );
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			if( lock_index == 0 )
+			{
+				phdi_test_pthread_rwlock_rdlock_attempts_before_fail = 0;
+			}
+			else
+			{
+				phdi_test_pthread_rwlock_unlock_attempts_before_fail = 0;
+			}
+			result = phdi_test_snapshot_call_getter(
+			          snapshot,
+			          function_index,
+			          &error );
+
+			phdi_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+			phdi_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			PHDI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+
+			result = libphdi_snapshot_free(
+			          &snapshot,
+			          &error );
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+	}
+	/* Freeing the lock fails
+	 */
+	result = libphdi_snapshot_initialize(
+	          &snapshot,
+	          snapshot_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	phdi_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = libphdi_snapshot_free(
+	          &snapshot,
+	          &error );
+
+	phdi_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "snapshot",
+	 snapshot );
+
+	result = libphdi_snapshot_values_free(
+	          &snapshot_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	phdi_test_pthread_rwlock_rdlock_attempts_before_fail  = -1;
+	phdi_test_pthread_rwlock_unlock_attempts_before_fail  = -1;
+	phdi_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( snapshot != NULL )
+	{
+		libphdi_snapshot_free(
+		 &snapshot,
+		 NULL );
+	}
+	if( snapshot_values != NULL )
+	{
+		libphdi_snapshot_values_free(
+		 &snapshot_values,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_PHDI_TEST_RWLOCK ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -782,6 +976,14 @@ int main(
 	PHDI_TEST_UNREFERENCED_PARAMETER( argv )
 
 #if defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT )
+
+#if defined( HAVE_PHDI_TEST_RWLOCK )
+
+	PHDI_TEST_RUN(
+	 "libphdi_snapshot lock errors",
+	 phdi_test_snapshot_lock_errors );
+
+#endif /* defined( HAVE_PHDI_TEST_RWLOCK ) */
 
 	PHDI_TEST_RUN(
 	 "libphdi_snapshot_initialize",

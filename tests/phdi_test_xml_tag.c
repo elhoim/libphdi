@@ -1436,6 +1436,275 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+/* Tests creating and appending to a XML tag with memory allocations failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_xml_tag_append_memory_errors(
+     void )
+{
+	libcerror_error_t *error       = NULL;
+	libphdi_xml_tag_t *element_tag = NULL;
+	libphdi_xml_tag_t *tag         = NULL;
+	int result                     = 0;
+	int test_finished              = 0;
+	int test_number                = 0;
+
+	for( test_number = 0;
+	     ( test_finished == 0 ) && ( test_number < 64 );
+	     test_number++ )
+	{
+		phdi_test_malloc_attempts_before_fail = test_number;
+
+		result = libphdi_xml_tag_initialize(
+		          &tag,
+		          (uint8_t *) "tag",
+		          3,
+		          &error );
+
+		if( result == 1 )
+		{
+			result = libphdi_xml_tag_append_attribute(
+			          tag,
+			          (uint8_t *) "name",
+			          4,
+			          (uint8_t *) "value",
+			          5,
+			          &error );
+		}
+		if( result == 1 )
+		{
+			result = libphdi_xml_tag_initialize(
+			          &element_tag,
+			          (uint8_t *) "element",
+			          7,
+			          &error );
+		}
+		if( result == 1 )
+		{
+			result = libphdi_xml_tag_append_element(
+			          tag,
+			          element_tag,
+			          &error );
+
+			if( result == 1 )
+			{
+				element_tag = NULL;
+			}
+		}
+		if( phdi_test_malloc_attempts_before_fail != -1 )
+		{
+			phdi_test_malloc_attempts_before_fail = -1;
+
+			test_finished = 1;
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		else
+		{
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			PHDI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		result = libphdi_xml_tag_free(
+		          &element_tag,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libphdi_xml_tag_free(
+		          &tag,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "test_finished",
+	 test_finished,
+	 1 );
+
+	/* Append attributes until the array needs to be resized and the resize fails
+	 */
+	result = libphdi_xml_tag_initialize(
+	          &tag,
+	          (uint8_t *) "tag",
+	          3,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	phdi_test_realloc_attempts_before_fail = 0;
+
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		result = libphdi_xml_tag_append_attribute(
+		          tag,
+		          (uint8_t *) "name",
+		          4,
+		          (uint8_t *) "value",
+		          5,
+		          &error );
+
+		if( result != 1 )
+		{
+			break;
+		}
+	}
+	if( phdi_test_realloc_attempts_before_fail != -1 )
+	{
+		phdi_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libphdi_xml_tag_free(
+	          &tag,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Append elements until the array needs to be resized and the resize fails
+	 */
+	result = libphdi_xml_tag_initialize(
+	          &tag,
+	          (uint8_t *) "tag",
+	          3,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	phdi_test_realloc_attempts_before_fail = 0;
+
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		result = libphdi_xml_tag_initialize(
+		          &element_tag,
+		          (uint8_t *) "element",
+		          7,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libphdi_xml_tag_append_element(
+		          tag,
+		          element_tag,
+		          &error );
+
+		if( result != 1 )
+		{
+			break;
+		}
+		element_tag = NULL;
+	}
+	if( phdi_test_realloc_attempts_before_fail != -1 )
+	{
+		phdi_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libphdi_xml_tag_free(
+	          &element_tag,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_xml_tag_free(
+	          &tag,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	phdi_test_malloc_attempts_before_fail  = -1;
+	phdi_test_realloc_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( element_tag != NULL )
+	{
+		libphdi_xml_tag_free(
+		 &element_tag,
+		 NULL );
+	}
+	if( tag != NULL )
+	{
+		libphdi_xml_tag_free(
+		 &tag,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -1486,6 +1755,14 @@ int main(
 	PHDI_TEST_RUN(
 	 "libphdi_xml_tag_get_element",
 	 phdi_test_xml_tag_get_element );
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	PHDI_TEST_RUN(
+	 "libphdi_xml_tag append memory errors",
+	 phdi_test_xml_tag_append_memory_errors );
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 

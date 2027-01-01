@@ -1216,6 +1216,196 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the filename functions of image values without a filename
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_image_values_no_filename(
+     void )
+{
+	uint8_t utf8_string[ 8 ];
+	uint16_t utf16_string[ 8 ];
+
+	libcerror_error_t *error             = NULL;
+	libphdi_image_values_t *image_values = NULL;
+	size_t string_size                   = 0;
+	int result                           = 0;
+
+	result = libphdi_image_values_initialize(
+	          &image_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_image_values_get_utf8_filename_size(
+	          image_values,
+	          &string_size,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libphdi_image_values_get_utf8_filename(
+	          image_values,
+	          utf8_string,
+	          8,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libphdi_image_values_get_utf16_filename_size(
+	          image_values,
+	          &string_size,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libphdi_image_values_get_utf16_filename(
+	          image_values,
+	          utf16_string,
+	          8,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	PHDI_TEST_ASSERT_EQUAL_SIZE(
+	 "string_size",
+	 string_size,
+	 (size_t) 0 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libphdi_image_values_free(
+	          &image_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( image_values != NULL )
+	{
+		libphdi_image_values_free(
+		 &image_values,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+/* Tests the libphdi_image_values_get_utf8_filename function with memcpy failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_image_values_memcpy_errors(
+     void )
+{
+	uint8_t utf8_string[ 8 ];
+
+	libcerror_error_t *error             = NULL;
+	libphdi_image_values_t *image_values = NULL;
+	int result                           = 0;
+
+	result = libphdi_image_values_initialize(
+	          &image_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_image_values_set_filename(
+	          image_values,
+	          (uint8_t *) "a.hds",
+	          5,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	phdi_test_memcpy_attempts_before_fail = 0;
+
+	result = libphdi_image_values_get_utf8_filename(
+	          image_values,
+	          utf8_string,
+	          8,
+	          &error );
+
+	if( phdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		phdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libphdi_image_values_free(
+	          &image_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	phdi_test_memcpy_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( image_values != NULL )
+	{
+		libphdi_image_values_free(
+		 &image_values,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -1343,6 +1533,18 @@ int main(
 	PHDI_TEST_ASSERT_IS_NULL(
 	 "error",
 	 error );
+
+	PHDI_TEST_RUN(
+	 "libphdi_image_values filename not set",
+	 phdi_test_image_values_no_filename );
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	PHDI_TEST_RUN(
+	 "libphdi_image_values memcpy errors",
+	 phdi_test_image_values_memcpy_errors );
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
 
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */

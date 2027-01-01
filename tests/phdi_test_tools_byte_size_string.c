@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #endif
 
+#include "phdi_test_function_hooks.h"
 #include "phdi_test_libcerror.h"
 #include "phdi_test_macros.h"
 #include "phdi_test_unused.h"
@@ -511,6 +512,154 @@ on_error:
 	return( 0 );
 }
 
+#if defined( PHDI_TEST_FUNCTION_HOOKS )
+
+/* Tests the byte size string functions with C library functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_tools_byte_size_string_function_errors(
+     void )
+{
+	system_character_t byte_size_string[ 16 ];
+
+	libcerror_error_t *error = NULL;
+	uint64_t size            = 0;
+	int result               = 0;
+
+	/* Formatting the string fails, with and without a fraction
+	 */
+	phdi_test_snprintf_attempts_before_fail = 0;
+
+	result = byte_size_string_create(
+	          byte_size_string,
+	          16,
+	          1536,
+	          BYTE_SIZE_STRING_UNIT_MEBIBYTE,
+	          &error );
+
+	phdi_test_snprintf_attempts_before_fail = -1;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	phdi_test_snprintf_attempts_before_fail = 0;
+
+	result = byte_size_string_create(
+	          byte_size_string,
+	          16,
+	          20480,
+	          BYTE_SIZE_STRING_UNIT_MEBIBYTE,
+	          &error );
+
+	phdi_test_snprintf_attempts_before_fail = -1;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_LOCALECONV )
+
+	/* The decimal point of the locale cannot be determined, while without that failure
+	 * the same string can be converted
+	 */
+	result = byte_size_string_convert(
+	          _SYSTEM_STRING( "1 MiB" ),
+	          6,
+	          &size,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_EQUAL_UINT64(
+	 "size",
+	 size,
+	 (uint64_t) 1048576 );
+
+	phdi_test_localeconv_attempts_before_fail = 0;
+
+	result = byte_size_string_create(
+	          byte_size_string,
+	          16,
+	          1536,
+	          BYTE_SIZE_STRING_UNIT_MEBIBYTE,
+	          &error );
+
+	phdi_test_localeconv_attempts_before_fail = -1;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	phdi_test_localeconv_attempts_before_fail = 0;
+
+	result = byte_size_string_convert(
+	          _SYSTEM_STRING( "1 MiB" ),
+	          6,
+	          &size,
+	          &error );
+
+	phdi_test_localeconv_attempts_before_fail = -1;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#endif /* defined( HAVE_LOCALECONV ) */
+
+	return( 1 );
+
+on_error:
+#if defined( HAVE_LOCALECONV )
+	phdi_test_localeconv_attempts_before_fail = -1;
+#endif
+	phdi_test_snprintf_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( PHDI_TEST_FUNCTION_HOOKS ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -533,6 +682,14 @@ int main(
 	PHDI_TEST_RUN(
 	 "byte_size_string_convert",
 	 phdi_test_tools_byte_size_string_convert );
+
+#if defined( PHDI_TEST_FUNCTION_HOOKS )
+
+	PHDI_TEST_RUN(
+	 "byte_size_string function errors",
+	 phdi_test_tools_byte_size_string_function_errors );
+
+#endif /* defined( PHDI_TEST_FUNCTION_HOOKS ) */
 
 	return( EXIT_SUCCESS );
 

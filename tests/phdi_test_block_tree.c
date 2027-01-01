@@ -27,6 +27,7 @@
 #include <stdlib.h>
 #endif
 
+#include "phdi_test_libcdata.h"
 #include "phdi_test_libcerror.h"
 #include "phdi_test_libphdi.h"
 #include "phdi_test_macros.h"
@@ -703,6 +704,332 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+/* Tests inserting a block descriptor in a multi level block tree with memory allocations failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_block_tree_insert_memory_errors(
+     void )
+{
+	libcdata_array_t *sub_nodes_array                     = NULL;
+	libcerror_error_t *error                              = NULL;
+	libphdi_block_descriptor_t *block_descriptor          = NULL;
+	libphdi_block_descriptor_t *existing_block_descriptor = NULL;
+	libphdi_block_tree_node_t *leaf_block_tree_node       = NULL;
+	libphdi_block_tree_t *block_tree                      = NULL;
+	off64_t block_offset                                  = 0;
+	int leaf_value_index                                  = 0;
+	int result                                            = 0;
+	int test_finished                                     = 0;
+	int test_number                                       = 0;
+
+	for( test_number = 0;
+	     ( test_finished == 0 ) && ( test_number < 64 );
+	     test_number++ )
+	{
+		/* A media size of 256 * 256 blocks requires sub nodes
+		 */
+		result = libphdi_block_tree_initialize(
+		          &block_tree,
+		          (size64_t) 512 * 256 * 256,
+		          512,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libphdi_block_descriptor_initialize(
+		          &block_descriptor,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		phdi_test_malloc_attempts_before_fail = test_number;
+
+		result = libphdi_block_tree_insert_block_descriptor_by_offset(
+		          block_tree,
+		          512 * 300,
+		          block_descriptor,
+		          &leaf_value_index,
+		          &leaf_block_tree_node,
+		          &existing_block_descriptor,
+		          &error );
+
+		if( phdi_test_malloc_attempts_before_fail != -1 )
+		{
+			phdi_test_malloc_attempts_before_fail = -1;
+
+			test_finished = 1;
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		if( result == 1 )
+		{
+			/* The block descriptor is now managed by the block tree
+			 */
+			block_descriptor = NULL;
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "leaf_value_index",
+			 leaf_value_index,
+			 300 );
+		}
+		else
+		{
+			PHDI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+
+			result = libphdi_block_descriptor_free(
+			          &block_descriptor,
+			          &error );
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		result = libphdi_block_tree_free(
+		          &block_tree,
+		          (int (*)(intptr_t **, libcerror_error_t **)) &libphdi_block_descriptor_free,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "test_finished",
+	 test_finished,
+	 1 );
+
+	/* Inserting in a block tree of which the root node has no sub nodes array fails
+	 */
+	result = libphdi_block_tree_initialize(
+	          &block_tree,
+	          (size64_t) 512 * 256 * 256,
+	          512,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_block_descriptor_initialize(
+	          &block_descriptor,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	sub_nodes_array                        = block_tree->root_node->sub_nodes_array;
+	block_tree->root_node->sub_nodes_array = NULL;
+
+	result = libphdi_block_tree_insert_block_descriptor_by_offset(
+	          block_tree,
+	          0,
+	          block_descriptor,
+	          &leaf_value_index,
+	          &leaf_block_tree_node,
+	          &existing_block_descriptor,
+	          &error );
+
+	block_tree->root_node->sub_nodes_array = sub_nodes_array;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	block_tree->root_node->sub_nodes_array = NULL;
+
+	result = libphdi_block_tree_get_block_descriptor_by_offset(
+	          block_tree,
+	          0,
+	          &existing_block_descriptor,
+	          &block_offset,
+	          &error );
+
+	block_tree->root_node->sub_nodes_array = sub_nodes_array;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_block_descriptor_free(
+	          &block_descriptor,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_block_tree_free(
+	          &block_tree,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libphdi_block_descriptor_free,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	phdi_test_malloc_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( block_descriptor != NULL )
+	{
+		libphdi_block_descriptor_free(
+		 &block_descriptor,
+		 NULL );
+	}
+	if( block_tree != NULL )
+	{
+		libphdi_block_tree_free(
+		 &block_tree,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libphdi_block_descriptor_free,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
+/* A value free function that fails
+ * Returns -1 on error
+ */
+int phdi_test_block_tree_value_free_fail(
+     intptr_t **value PHDI_TEST_ATTRIBUTE_UNUSED,
+     libcerror_error_t **error )
+{
+	PHDI_TEST_UNREFERENCED_PARAMETER( value )
+
+	libcerror_error_set(
+	 error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_FINALIZE_FAILED,
+	 "unable to free value." );
+
+	return( -1 );
+}
+
+/* Tests freeing a block tree with a value that cannot be freed
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_block_tree_free_value_error(
+     void )
+{
+	libcerror_error_t *error                              = NULL;
+	libphdi_block_descriptor_t *existing_block_descriptor = NULL;
+	libphdi_block_tree_node_t *leaf_block_tree_node       = NULL;
+	libphdi_block_tree_t *block_tree                      = NULL;
+	int leaf_value_index                                  = 0;
+	int result                                            = 0;
+	int value                                             = 0;
+
+	result = libphdi_block_tree_initialize(
+	          &block_tree,
+	          2048,
+	          512,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_block_tree_insert_block_descriptor_by_offset(
+	          block_tree,
+	          0,
+	          (libphdi_block_descriptor_t *) &value,
+	          &leaf_value_index,
+	          &leaf_block_tree_node,
+	          &existing_block_descriptor,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_block_tree_free(
+	          &block_tree,
+	          &phdi_test_block_tree_value_free_fail,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "block_tree",
+	 block_tree );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( block_tree != NULL )
+	{
+		libphdi_block_tree_free(
+		 &block_tree,
+		 NULL,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -737,6 +1064,18 @@ int main(
 	PHDI_TEST_RUN(
 	 "libphdi_block_tree_insert_block_descriptor_by_offset",
 	 phdi_test_block_tree_insert_block_descriptor_by_offset );
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	PHDI_TEST_RUN(
+	 "libphdi_block_tree_insert_block_descriptor_by_offset memory errors",
+	 phdi_test_block_tree_insert_memory_errors );
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
+	PHDI_TEST_RUN(
+	 "libphdi_block_tree_free value error",
+	 phdi_test_block_tree_free_value_error );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 

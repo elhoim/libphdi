@@ -67,6 +67,7 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "phdi_test_block_tree", "phd
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "phdi_test_block_tree_node", "phdi_test_block_tree_node\phdi_test_block_tree_node.vcproj", "{F1BE673C-568B-47C3-BE38-8B5564455885}"
 	ProjectSection(ProjectDependencies) = postProject
+		{578EB4C9-D025-4C05-86F5-1B0CA0CD7BE7} = {578EB4C9-D025-4C05-86F5-1B0CA0CD7BE7}
 		{590C1718-49FC-4F82-8797-6928B911FAB7} = {590C1718-49FC-4F82-8797-6928B911FAB7}
 		{1128D4A2-34AE-4A04-A803-0A210F4640B7} = {1128D4A2-34AE-4A04-A803-0A210F4640B7}
 	EndProjectSection

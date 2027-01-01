@@ -33,6 +33,7 @@
 #include "phdi_test_libcerror.h"
 #include "phdi_test_libphdi.h"
 #include "phdi_test_macros.h"
+#include "phdi_test_memory.h"
 #include "phdi_test_unused.h"
 
 #include "../libphdi/libphdi_system_string.h"
@@ -983,6 +984,80 @@ on_error:
 
 #endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
 
+#if defined( HAVE_PHDI_TEST_MEMORY ) && !defined( HAVE_WIDE_SYSTEM_CHARACTER )
+
+/* Tests copying to and from a narrow string with memcpy failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_system_string_memcpy_errors(
+     void )
+{
+	char destination[ 8 ];
+
+	libcerror_error_t *error = NULL;
+	int case_index           = 0;
+	int result               = 0;
+
+	/* case_index: 0 = copy to narrow string, 1 = copy from narrow string
+	 */
+	for( case_index = 0;
+	     case_index < 2;
+	     case_index++ )
+	{
+		phdi_test_memcpy_attempts_before_fail = 0;
+
+		if( case_index == 0 )
+		{
+			result = libphdi_system_string_copy_to_narrow_string(
+			          "test",
+			          5,
+			          destination,
+			          8,
+			          &error );
+		}
+		else
+		{
+			result = libphdi_system_string_copy_from_narrow_string(
+			          destination,
+			          8,
+			          "test",
+			          5,
+			          &error );
+		}
+		if( phdi_test_memcpy_attempts_before_fail != -1 )
+		{
+			phdi_test_memcpy_attempts_before_fail = -1;
+		}
+		else
+		{
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			PHDI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+	return( 1 );
+
+on_error:
+	phdi_test_memcpy_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) && !defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -1037,6 +1112,14 @@ int main(
 	 phdi_test_system_string_copy_from_wide_string );
 
 #endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+#if defined( HAVE_PHDI_TEST_MEMORY ) && !defined( HAVE_WIDE_SYSTEM_CHARACTER )
+
+	PHDI_TEST_RUN(
+	 "libphdi_system_string memcpy errors",
+	 phdi_test_system_string_memcpy_errors );
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) && !defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 

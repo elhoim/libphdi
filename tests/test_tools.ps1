@@ -1,6 +1,6 @@
 # Tests tools functions and types.
 
-$ToolsTests = "tools_byte_size_string tools_getopt tools_info_handle tools_mount_file_entry tools_mount_file_system tools_mount_handle tools_output tools_signal"
+$ToolsTests = "tools_byte_size_string tools_getopt tools_info_handle tools_mount_file_entry tools_mount_file_system tools_mount_fuse tools_mount_handle tools_output tools_signal"
 $OptionSets = "" -split " "
 
 . .\test_functions.ps1

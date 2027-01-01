@@ -18,7 +18,8 @@ AM_CPPFLAGS = \
 	@LIBFDATA_CPPFLAGS@ \
 	@LIBFGUID_CPPFLAGS@ \
 	@PTHREAD_CPPFLAGS@ \
-	@LIBPHDI_DLL_IMPORT@
+	@LIBPHDI_DLL_IMPORT@ \
+	@LIBFUSE_CPPFLAGS@
 
 BUILT_SOURCES = package.m4
 
@@ -63,6 +64,7 @@ check_PROGRAMS = \
 	phdi_test_tools_info_handle \
 	phdi_test_tools_mount_file_entry \
 	phdi_test_tools_mount_file_system \
+	phdi_test_tools_mount_fuse \
 	phdi_test_tools_mount_handle \
 	phdi_test_tools_output \
 	phdi_test_tools_signal \
@@ -84,6 +86,7 @@ phdi_test_block_descriptor_LDADD = \
 
 phdi_test_block_tree_SOURCES = \
 	phdi_test_block_tree.c \
+	phdi_test_libcdata.h \
 	phdi_test_libcerror.h \
 	phdi_test_libphdi.h \
 	phdi_test_macros.h \
@@ -96,6 +99,7 @@ phdi_test_block_tree_LDADD = \
 
 phdi_test_block_tree_node_SOURCES = \
 	phdi_test_block_tree_node.c \
+	phdi_test_libcdata.h \
 	phdi_test_libcerror.h \
 	phdi_test_libphdi.h \
 	phdi_test_macros.h \
@@ -103,6 +107,7 @@ phdi_test_block_tree_node_SOURCES = \
 	phdi_test_unused.h
 
 phdi_test_block_tree_node_LDADD = \
+	@LIBCDATA_LIBADD@ \
 	../libphdi/libphdi.la \
 	@LIBCERROR_LIBADD@
 
@@ -190,6 +195,7 @@ phdi_test_extent_descriptor_SOURCES = \
 	phdi_test_libphdi.h \
 	phdi_test_macros.h \
 	phdi_test_memory.c phdi_test_memory.h \
+	phdi_test_rwlock.c phdi_test_rwlock.h \
 	phdi_test_unused.h
 
 phdi_test_extent_descriptor_LDADD = \
@@ -236,6 +242,7 @@ phdi_test_extent_values_LDADD = \
 	@LIBCERROR_LIBADD@
 
 phdi_test_handle_SOURCES = \
+	phdi_test_function_hooks.c phdi_test_function_hooks.h \
 	phdi_test_functions.c phdi_test_functions.h \
 	phdi_test_getopt.c phdi_test_getopt.h \
 	phdi_test_handle.c \
@@ -247,6 +254,7 @@ phdi_test_handle_SOURCES = \
 	phdi_test_libuna.h \
 	phdi_test_macros.h \
 	phdi_test_memory.c phdi_test_memory.h \
+	phdi_test_rwlock.c phdi_test_rwlock.h \
 	phdi_test_unused.h
 
 phdi_test_handle_LDADD = \
@@ -269,6 +277,7 @@ phdi_test_image_descriptor_SOURCES = \
 	phdi_test_libphdi.h \
 	phdi_test_macros.h \
 	phdi_test_memory.c phdi_test_memory.h \
+	phdi_test_rwlock.c phdi_test_rwlock.h \
 	phdi_test_unused.h
 
 phdi_test_image_descriptor_LDADD = \
@@ -316,6 +325,7 @@ phdi_test_snapshot_SOURCES = \
 	phdi_test_libphdi.h \
 	phdi_test_macros.h \
 	phdi_test_memory.c phdi_test_memory.h \
+	phdi_test_rwlock.c phdi_test_rwlock.h \
 	phdi_test_snapshot.c \
 	phdi_test_unused.h
 
@@ -409,6 +419,7 @@ phdi_test_system_string_SOURCES = \
 	phdi_test_libcerror.h \
 	phdi_test_libphdi.h \
 	phdi_test_macros.h \
+	phdi_test_memory.c phdi_test_memory.h \
 	phdi_test_system_string.c \
 	phdi_test_unused.h
 
@@ -418,6 +429,7 @@ phdi_test_system_string_LDADD = \
 
 phdi_test_tools_byte_size_string_SOURCES = \
 	../phditools/byte_size_string.c ../phditools/byte_size_string.h \
+	phdi_test_function_hooks.c phdi_test_function_hooks.h \
 	phdi_test_libcerror.h \
 	phdi_test_macros.h \
 	phdi_test_tools_byte_size_string.c \
@@ -447,6 +459,7 @@ phdi_test_tools_info_handle_SOURCES = \
 	phdi_test_libcerror.h \
 	phdi_test_macros.h \
 	phdi_test_memory.c phdi_test_memory.h \
+	phdi_test_rwlock.c phdi_test_rwlock.h \
 	phdi_test_tools_info_handle.c \
 	phdi_test_unused.h
 
@@ -475,6 +488,7 @@ phdi_test_tools_mount_file_entry_LDADD = \
 
 phdi_test_tools_mount_file_system_SOURCES = \
 	../phditools/mount_file_system.c ../phditools/mount_file_system.h \
+	phdi_test_function_hooks.c phdi_test_function_hooks.h \
 	phdi_test_libcerror.h \
 	phdi_test_libphdi.h \
 	phdi_test_macros.h \
@@ -487,6 +501,27 @@ phdi_test_tools_mount_file_system_LDADD = \
 	../libphdi/libphdi.la \
 	@LIBCERROR_LIBADD@
 
+phdi_test_tools_mount_fuse_SOURCES = \
+	../phditools/mount_file_entry.c ../phditools/mount_file_entry.h \
+	../phditools/mount_file_system.c ../phditools/mount_file_system.h \
+	../phditools/mount_fuse.c ../phditools/mount_fuse.h \
+	../phditools/mount_handle.c ../phditools/mount_handle.h \
+	phdi_test_libcdata.h \
+	phdi_test_libcerror.h \
+	phdi_test_libphdi.h \
+	phdi_test_macros.h \
+	phdi_test_memory.c phdi_test_memory.h \
+	phdi_test_tools_mount_fuse.c \
+	phdi_test_unused.h
+
+phdi_test_tools_mount_fuse_LDADD = \
+	@LIBFUSE_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libphdi/libphdi.la \
+	@LIBCERROR_LIBADD@
+
 phdi_test_tools_mount_handle_SOURCES = \
 	../phditools/mount_file_entry.c ../phditools/mount_file_entry.h \
 	../phditools/mount_file_system.c ../phditools/mount_file_system.h \
@@ -495,6 +530,7 @@ phdi_test_tools_mount_handle_SOURCES = \
 	phdi_test_libcerror.h \
 	phdi_test_macros.h \
 	phdi_test_memory.c phdi_test_memory.h \
+	phdi_test_rwlock.c phdi_test_rwlock.h \
 	phdi_test_tools_mount_handle.c \
 	phdi_test_unused.h
 
@@ -506,6 +542,7 @@ phdi_test_tools_mount_handle_LDADD = \
 
 phdi_test_tools_output_SOURCES = \
 	../phditools/phditools_output.c ../phditools/phditools_output.h \
+	phdi_test_function_hooks.c phdi_test_function_hooks.h \
 	phdi_test_libcerror.h \
 	phdi_test_macros.h \
 	phdi_test_tools_output.c \

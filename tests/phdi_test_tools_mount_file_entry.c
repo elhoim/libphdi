@@ -1493,6 +1493,321 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_file_entry functions with an unexpected file system
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_tools_mount_file_entry_file_system_errors(
+     void )
+{
+	system_character_t name[ 16 ];
+
+	libcdata_array_t *handles_array    = NULL;
+	libcerror_error_t *error           = NULL;
+	mount_file_entry_t *file_entry     = NULL;
+	mount_file_entry_t *sub_file_entry = NULL;
+	mount_file_system_t *file_system   = NULL;
+	system_character_t *path_prefix    = NULL;
+	int handle_index                   = 0;
+	int number_of_sub_file_entries     = 0;
+	int result                         = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_set_path_prefix(
+	          file_system,
+	          _SYSTEM_STRING( "/phdi" ),
+	          6,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "" ),
+	          0,
+	          NULL,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	handles_array              = file_system->handles_array;
+	file_system->handles_array = NULL;
+
+	result = mount_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_sub_file_entries,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_file_entry,
+	          &error );
+
+	file_system->handles_array = handles_array;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "sub_file_entry",
+	 sub_file_entry );
+
+	libcerror_error_free(
+	 &error );
+
+	/* A handle that is not set
+	 */
+	result = mount_file_system_append_handle(
+	          file_system,
+	          (libphdi_handle_t *) name,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_set_entry_by_index(
+	          file_system->handles_array,
+	          0,
+	          NULL,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_file_entry,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "sub_file_entry",
+	 sub_file_entry );
+
+	libcerror_error_free(
+	 &error );
+
+	/* A path cannot be determined without a path prefix
+	 */
+	result = libcdata_array_set_entry_by_index(
+	          file_system->handles_array,
+	          0,
+	          (intptr_t *) name,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	path_prefix              = file_system->path_prefix;
+	file_system->path_prefix = NULL;
+
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_file_entry,
+	          &error );
+
+	file_system->path_prefix = path_prefix;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* More handles than are supported
+	 */
+	for( handle_index = 1;
+	     handle_index < 100;
+	     handle_index++ )
+	{
+		result = mount_file_system_append_handle(
+		          file_system,
+		          (libphdi_handle_t *) name,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	result = mount_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_sub_file_entries,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	/* Test mount_file_entry_initialize with memcpy failing
+	 */
+	phdi_test_memcpy_attempts_before_fail = 0;
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "phdi1" ),
+	          5,
+	          NULL,
+	          &error );
+
+	if( phdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		phdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_IS_NULL(
+		 "file_entry",
+		 file_entry );
+
+		libcerror_error_free(
+		 &error );
+
+		result = mount_file_entry_initialize(
+		          &file_entry,
+		          file_system,
+		          _SYSTEM_STRING( "phdi1" ),
+		          5,
+		          NULL,
+		          &error );
+	}
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	phdi_test_memcpy_attempts_before_fail = 0;
+
+	result = mount_file_entry_get_name(
+	          file_entry,
+	          name,
+	          16,
+	          &error );
+
+	if( phdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		phdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+#if defined( HAVE_PHDI_TEST_MEMORY )
+	phdi_test_memcpy_attempts_before_fail = -1;
+#endif
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1527,6 +1842,10 @@ int main(
 	PHDI_TEST_RUN(
 	 "mount_file_entry_operations",
 	 phdi_test_tools_mount_file_entry_operations );
+
+	PHDI_TEST_RUN(
+	 "mount_file_entry file system errors",
+	 phdi_test_tools_mount_file_entry_file_system_errors );
 
 	phdi_test_tools_mount_file_entry_remove_fixture();
 

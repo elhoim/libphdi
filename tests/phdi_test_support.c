@@ -987,6 +987,353 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+/* Tests the libphdi_check_file_signature functions with memory allocations failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_check_file_signature_memory_errors(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int function_index       = 0;
+	int result               = 0;
+	int test_finished        = 0;
+	int test_number          = 0;
+
+	/* function_index: 0 = narrow filename, 1 = wide filename
+	 */
+	for( function_index = 0;
+	     function_index < 2;
+	     function_index++ )
+	{
+#if !defined( HAVE_WIDE_CHARACTER_TYPE )
+		if( function_index == 1 )
+		{
+			continue;
+		}
+#endif
+		/* The function is repeated with a later allocation failing until no allocation fails
+		 */
+		test_finished = 0;
+
+		for( test_number = 0;
+		     ( test_finished == 0 ) && ( test_number < 64 );
+		     test_number++ )
+		{
+			phdi_test_malloc_attempts_before_fail = test_number;
+
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+			if( function_index == 1 )
+			{
+				result = libphdi_check_file_signature_wide(
+				          L"phdi_test_support_fixture.xml",
+				          &error );
+			}
+			else
+#endif
+			{
+				result = libphdi_check_file_signature(
+				          "phdi_test_support_fixture.xml",
+				          &error );
+			}
+			if( phdi_test_malloc_attempts_before_fail != -1 )
+			{
+				phdi_test_malloc_attempts_before_fail = -1;
+
+				test_finished = 1;
+
+				PHDI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+			else
+			{
+				PHDI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				PHDI_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+		}
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "test_finished",
+		 test_finished,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	phdi_test_malloc_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
+#if defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT )
+
+/* The values of a file IO handle of which functions fail
+ */
+typedef struct phdi_test_support_io_handle phdi_test_support_io_handle_t;
+
+struct phdi_test_support_io_handle
+{
+	/* The function that fails: 0 = is open, 1 = read of the footer, 2 = close, 3 = none
+	 */
+	int failing_function;
+
+	/* The number of reads
+	 */
+	int number_of_reads;
+
+	/* Value to indicate the handle is open
+	 */
+	int is_open;
+};
+
+/* Opens the file IO handle
+ * Returns 1 if successful
+ */
+static int phdi_test_support_io_handle_open(
+            intptr_t *io_handle,
+            int access_flags PHDI_TEST_ATTRIBUTE_UNUSED,
+            libcerror_error_t **error PHDI_TEST_ATTRIBUTE_UNUSED )
+{
+	PHDI_TEST_UNREFERENCED_PARAMETER( access_flags )
+	PHDI_TEST_UNREFERENCED_PARAMETER( error )
+
+	( (phdi_test_support_io_handle_t *) io_handle )->is_open = 1;
+
+	return( 1 );
+}
+
+/* Closes the file IO handle
+ * Returns 0 if successful or -1 on error
+ */
+static int phdi_test_support_io_handle_close(
+            intptr_t *io_handle,
+            libcerror_error_t **error )
+{
+	( (phdi_test_support_io_handle_t *) io_handle )->is_open = 0;
+
+	if( ( (phdi_test_support_io_handle_t *) io_handle )->failing_function == 2 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_CLOSE_FAILED,
+		 "unable to close." );
+
+		return( -1 );
+	}
+	return( 0 );
+}
+
+/* Reads from the file IO handle
+ * Returns the number of bytes read or -1 on error
+ */
+static ssize_t phdi_test_support_io_handle_read(
+                intptr_t *io_handle,
+                uint8_t *buffer,
+                size_t size,
+                libcerror_error_t **error )
+{
+	( (phdi_test_support_io_handle_t *) io_handle )->number_of_reads += 1;
+
+	if( ( ( (phdi_test_support_io_handle_t *) io_handle )->failing_function == 1 )
+	 && ( ( (phdi_test_support_io_handle_t *) io_handle )->number_of_reads > 1 ) )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_READ_FAILED,
+		 "unable to read." );
+
+		return( -1 );
+	}
+	if( memory_set(
+	     buffer,
+	     0,
+	     size ) == NULL )
+	{
+		return( -1 );
+	}
+	return( (ssize_t) size );
+}
+
+/* Seeks an offset in the file IO handle
+ * Returns the offset if successful
+ */
+static off64_t phdi_test_support_io_handle_seek_offset(
+                intptr_t *io_handle PHDI_TEST_ATTRIBUTE_UNUSED,
+                off64_t offset,
+                int whence,
+                libcerror_error_t **error PHDI_TEST_ATTRIBUTE_UNUSED )
+{
+	PHDI_TEST_UNREFERENCED_PARAMETER( io_handle )
+	PHDI_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( whence == SEEK_END )
+	{
+		offset += 512;
+	}
+	return( offset );
+}
+
+/* Determines if the file IO handle is open
+ * Returns 1 if open, 0 if not or -1 on error
+ */
+static int phdi_test_support_io_handle_is_open(
+            intptr_t *io_handle,
+            libcerror_error_t **error )
+{
+	if( ( (phdi_test_support_io_handle_t *) io_handle )->failing_function == 0 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_GENERIC,
+		 "unable to determine if open." );
+
+		return( -1 );
+	}
+	return( ( (phdi_test_support_io_handle_t *) io_handle )->is_open );
+}
+
+/* Retrieves the size of the file IO handle
+ * Returns 1 if successful
+ */
+static int phdi_test_support_io_handle_get_size(
+            intptr_t *io_handle PHDI_TEST_ATTRIBUTE_UNUSED,
+            size64_t *size,
+            libcerror_error_t **error PHDI_TEST_ATTRIBUTE_UNUSED )
+{
+	PHDI_TEST_UNREFERENCED_PARAMETER( io_handle )
+	PHDI_TEST_UNREFERENCED_PARAMETER( error )
+
+	*size = 512;
+
+	return( 1 );
+}
+
+/* Tests the libphdi_check_file_signature_file_io_handle function with failing file IO handles
+ * and data that is too small to contain the signatures
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_check_file_signature_file_io_handle_errors(
+     void )
+{
+	uint8_t data[ 20 ] = { 0 };
+
+	phdi_test_support_io_handle_t io_handle;
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	int case_index                   = 0;
+	int result                       = 0;
+
+	/* case_index: 0 to 2 = failing function, 3 = less than 16 bytes, 4 = less than 24 bytes
+	 */
+	for( case_index = 0;
+	     case_index < 5;
+	     case_index++ )
+	{
+		if( case_index < 3 )
+		{
+			io_handle.failing_function = case_index;
+			io_handle.number_of_reads  = 0;
+			io_handle.is_open          = 0;
+
+			result = libbfio_handle_initialize(
+			          &file_io_handle,
+			          (intptr_t *) &io_handle,
+			          NULL,
+			          NULL,
+			          &phdi_test_support_io_handle_open,
+			          &phdi_test_support_io_handle_close,
+			          &phdi_test_support_io_handle_read,
+			          NULL,
+			          &phdi_test_support_io_handle_seek_offset,
+			          NULL,
+			          &phdi_test_support_io_handle_is_open,
+			          &phdi_test_support_io_handle_get_size,
+			          LIBBFIO_FLAG_IO_HANDLE_NON_MANAGED,
+			          &error );
+		}
+		else
+		{
+			result = phdi_test_open_file_io_handle(
+			          &file_io_handle,
+			          data,
+			          ( case_index == 3 ) ? 8 : 20,
+			          &error );
+		}
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libphdi_check_file_signature_file_io_handle(
+		          file_io_handle,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		/* Let close succeed when the file IO handle is freed
+		 */
+		io_handle.failing_function = 3;
+
+		result = libbfio_handle_free(
+		          &file_io_handle,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1083,6 +1430,24 @@ int main(
 	 source );
 
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
+
+#if defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT )
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	if( created_synthetic_fixture != 0 )
+	{
+		PHDI_TEST_RUN(
+		 "libphdi_check_file_signature memory errors",
+		 phdi_test_check_file_signature_memory_errors );
+	}
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
+	PHDI_TEST_RUN(
+	 "libphdi_check_file_signature_file_io_handle errors",
+	 phdi_test_check_file_signature_file_io_handle_errors );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
 	if( created_synthetic_fixture != 0 )
 	{

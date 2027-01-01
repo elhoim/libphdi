@@ -882,6 +882,115 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+/* Tests the libphdi_snapshot_values functions with memory functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_snapshot_values_memory_errors(
+     void )
+{
+	uint8_t guid_data[ 16 ];
+
+	libcerror_error_t *error                   = NULL;
+	libphdi_snapshot_values_t *snapshot_values = NULL;
+	int case_index                             = 0;
+	int result                                 = 0;
+
+	/* case_index: 0 = get identifier, 1 = get parent identifier, 2 = free
+	 */
+	for( case_index = 0;
+	     case_index < 3;
+	     case_index++ )
+	{
+		result = libphdi_snapshot_values_initialize(
+		          &snapshot_values,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		if( case_index == 0 )
+		{
+			phdi_test_memcpy_attempts_before_fail = 0;
+
+			result = libphdi_snapshot_values_get_identifier(
+			          snapshot_values,
+			          guid_data,
+			          16,
+			          &error );
+		}
+		else if( case_index == 1 )
+		{
+			phdi_test_memcpy_attempts_before_fail = 0;
+
+			result = libphdi_snapshot_values_get_parent_identifier(
+			          snapshot_values,
+			          guid_data,
+			          16,
+			          &error );
+		}
+		else
+		{
+			phdi_test_memset_attempts_before_fail = 0;
+
+			result = libphdi_snapshot_values_free(
+			          &snapshot_values,
+			          &error );
+		}
+		if( ( phdi_test_memcpy_attempts_before_fail != -1 )
+		 || ( phdi_test_memset_attempts_before_fail != -1 ) )
+		{
+			phdi_test_memcpy_attempts_before_fail = -1;
+			phdi_test_memset_attempts_before_fail = -1;
+		}
+		else
+		{
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			PHDI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		result = libphdi_snapshot_values_free(
+		          &snapshot_values,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	phdi_test_memcpy_attempts_before_fail = -1;
+	phdi_test_memset_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( snapshot_values != NULL )
+	{
+		libphdi_snapshot_values_free(
+		 &snapshot_values,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -989,6 +1098,14 @@ int main(
 	PHDI_TEST_ASSERT_IS_NULL(
 	 "error",
 	 error );
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	PHDI_TEST_RUN(
+	 "libphdi_snapshot_values memory errors",
+	 phdi_test_snapshot_values_memory_errors );
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
 
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */

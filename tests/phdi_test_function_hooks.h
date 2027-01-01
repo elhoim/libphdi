@@ -51,11 +51,23 @@ extern "C" {
 
 #if defined( PHDI_TEST_FUNCTION_HOOKS )
 
+extern int phdi_test_bindtextdomain_attempts_before_fail;
+
+extern int phdi_test_clock_gettime_attempts_before_fail;
+
+extern int phdi_test_closedir_attempts_before_fail;
+
 extern int phdi_test_fclose_attempts_before_fail;
 
 extern int phdi_test_fprintf_attempts_before_fail;
 
+extern int phdi_test_localeconv_attempts_before_fail;
+
+extern int phdi_test_setvbuf_attempts_before_fail;
+
 extern int phdi_test_signal_attempts_before_fail;
+
+extern int phdi_test_snprintf_attempts_before_fail;
 
 #endif /* defined( PHDI_TEST_FUNCTION_HOOKS ) */
 

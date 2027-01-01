@@ -172,6 +172,7 @@ stamp-h[1-9]
 /tests/phdi_test_tools_info_handle
 /tests/phdi_test_tools_mount_file_entry
 /tests/phdi_test_tools_mount_file_system
+/tests/phdi_test_tools_mount_fuse
 /tests/phdi_test_tools_mount_handle
 /tests/phdi_test_tools_output
 /tests/phdi_test_tools_signal

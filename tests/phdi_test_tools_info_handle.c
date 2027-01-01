@@ -33,8 +33,10 @@
 #include "phdi_test_libcerror.h"
 #include "phdi_test_macros.h"
 #include "phdi_test_memory.h"
+#include "phdi_test_rwlock.h"
 #include "phdi_test_unused.h"
 
+#include "../libphdi/libphdi_handle.h"
 #include "../phditools/info_handle.h"
 
 /* Creates a synthetic PHDI XML fixture file for info_handle tests
@@ -734,6 +736,624 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the info_handle functions on an input handle that has not been opened
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_tools_info_handle_not_opened(
+     void )
+{
+	FILE *file_stream          = NULL;
+	info_handle_t *info_handle = NULL;
+	libcerror_error_t *error   = NULL;
+	int result                 = 0;
+
+#if defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT )
+	libphdi_io_handle_t *io_handle = NULL;
+#endif
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	file_stream = file_stream_open(
+	               "phdi_test_tools_info_handle.log",
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	info_handle->notify_stream = file_stream;
+
+	result = info_handle_close(
+	          info_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_image_fprint(
+	          info_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT )
+
+	/* Signalling the input handle to abort fails without an IO handle
+	 */
+	io_handle = ( (libphdi_internal_handle_t *) info_handle->input_handle )->io_handle;
+
+	( (libphdi_internal_handle_t *) info_handle->input_handle )->io_handle = NULL;
+
+	result = info_handle_signal_abort(
+	          info_handle,
+	          &error );
+
+	( (libphdi_internal_handle_t *) info_handle->input_handle )->io_handle = io_handle;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	remove(
+	 "phdi_test_tools_info_handle.log" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	remove(
+	 "phdi_test_tools_info_handle.log" );
+
+	return( 0 );
+}
+
+#if defined( HAVE_PHDI_TEST_RWLOCK )
+
+/* Tests the info_handle_image_fprint and info_handle_free functions with the read/write locks failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_tools_info_handle_lock_errors(
+     const system_character_t *source )
+{
+	FILE *file_stream          = NULL;
+	info_handle_t *info_handle = NULL;
+	libcerror_error_t *error   = NULL;
+	int *attempts              = NULL;
+	int lock_index             = 0;
+	int result                 = 0;
+	int test_finished          = 0;
+	int test_number            = 0;
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	file_stream = file_stream_open(
+	               "phdi_test_tools_info_handle.log",
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	info_handle->notify_stream = file_stream;
+
+	result = info_handle_open_input(
+	          info_handle,
+	          source,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The getters used by info_handle_image_fprint grab a lock for reading or, in case of the name,
+	 * for writing. The descriptors they return have locks that are destroyed
+	 * lock_index: 0 = rdlock, 1 = wrlock, 2 = destroy
+	 */
+	for( lock_index = 0;
+	     lock_index < 3;
+	     lock_index++ )
+	{
+		if( lock_index == 0 )
+		{
+			attempts = &phdi_test_pthread_rwlock_rdlock_attempts_before_fail;
+		}
+		else if( lock_index == 1 )
+		{
+			attempts = &phdi_test_pthread_rwlock_wrlock_attempts_before_fail;
+		}
+		else
+		{
+			attempts = &phdi_test_pthread_rwlock_destroy_attempts_before_fail;
+		}
+		test_finished = 0;
+
+		for( test_number = 0;
+		     ( test_finished == 0 ) && ( test_number < 256 );
+		     test_number++ )
+		{
+			*attempts = test_number;
+
+			result = info_handle_image_fprint(
+			          info_handle,
+			          &error );
+
+			if( *attempts != -1 )
+			{
+				*attempts = -1;
+
+				test_finished = 1;
+
+				PHDI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+			else
+			{
+				PHDI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				PHDI_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+		}
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "test_finished",
+		 test_finished,
+		 1 );
+	}
+	phdi_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	phdi_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	remove(
+	 "phdi_test_tools_info_handle.log" );
+
+	return( 1 );
+
+on_error:
+	phdi_test_pthread_rwlock_wrlock_attempts_before_fail  = -1;
+	phdi_test_pthread_rwlock_rdlock_attempts_before_fail  = -1;
+	phdi_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	remove(
+	 "phdi_test_tools_info_handle.log" );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_PHDI_TEST_RWLOCK ) */
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+/* Tests the info_handle_image_fprint function with memory functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_tools_info_handle_fprint_memory_errors(
+     const system_character_t *source )
+{
+	FILE *file_stream          = NULL;
+	info_handle_t *info_handle = NULL;
+	libcerror_error_t *error   = NULL;
+	int function_index         = 0;
+	int result                 = 0;
+	int test_finished          = 0;
+	int test_number            = 0;
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	file_stream = file_stream_open(
+	               "phdi_test_tools_info_handle.log",
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	info_handle->notify_stream = file_stream;
+
+	result = info_handle_open_input(
+	          info_handle,
+	          source,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* function_index: 0 = malloc, 1 = memcpy
+	 * The function is repeated with a later call failing until no call fails
+	 */
+	for( function_index = 0;
+	     function_index < 2;
+	     function_index++ )
+	{
+		test_finished = 0;
+
+		for( test_number = 0;
+		     ( test_finished == 0 ) && ( test_number < 1024 );
+		     test_number++ )
+		{
+			if( function_index == 0 )
+			{
+				phdi_test_malloc_attempts_before_fail = test_number;
+			}
+			else
+			{
+				phdi_test_memcpy_attempts_before_fail = test_number;
+			}
+			result = info_handle_image_fprint(
+			          info_handle,
+			          &error );
+
+			if( ( phdi_test_malloc_attempts_before_fail != -1 )
+			 || ( phdi_test_memcpy_attempts_before_fail != -1 ) )
+			{
+				phdi_test_malloc_attempts_before_fail = -1;
+				phdi_test_memcpy_attempts_before_fail = -1;
+
+				test_finished = 1;
+
+				PHDI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+			/* Not every failing call is an error, e.g. that of the C library
+			 */
+			else if( result != 1 )
+			{
+				PHDI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				PHDI_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+		}
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "test_finished",
+		 test_finished,
+		 1 );
+	}
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	remove(
+	 "phdi_test_tools_info_handle.log" );
+
+	return( 1 );
+
+on_error:
+	phdi_test_malloc_attempts_before_fail = -1;
+	phdi_test_memcpy_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	remove(
+	 "phdi_test_tools_info_handle.log" );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
+/* Tests the info_handle_image_fprint function with a disk name that is not valid UTF-8
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_tools_info_handle_fprint_invalid_name(
+     void )
+{
+	const char *xml_data =
+		"<Parallels_disk_image>\n"
+		"<Disk_Parameters><Disk_size>4</Disk_size><Name>\x80</Name></Disk_Parameters>\n"
+		"<StorageData><Storage><Start>0</Start><End>4</End>\n"
+		"<Image><GUID>{5fbaabe3-6958-40ff-92a7-860e329aab41}</GUID><Type>Plain</Type>\n"
+		"<File>plain.hds</File></Image>\n"
+		"</Storage></StorageData>\n"
+		"<Snapshots></Snapshots>\n"
+		"</Parallels_disk_image>\n";
+
+	FILE *file_stream          = NULL;
+	info_handle_t *info_handle = NULL;
+	libcerror_error_t *error   = NULL;
+	size_t write_count         = 0;
+	int result                 = 0;
+
+	file_stream = file_stream_open(
+	               "phdi_test_tools_info_handle_names.xml",
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	write_count = file_stream_write(
+	               file_stream,
+	               xml_data,
+	               narrow_string_length(
+	                xml_data ) );
+
+	PHDI_TEST_ASSERT_EQUAL_SIZE(
+	 "write_count",
+	 write_count,
+	 narrow_string_length(
+	  xml_data ) );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	file_stream = file_stream_open(
+	               "phdi_test_tools_info_handle_names.log",
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	info_handle->notify_stream = file_stream;
+
+	result = info_handle_open_input(
+	          info_handle,
+	          _SYSTEM_STRING( "phdi_test_tools_info_handle_names.xml" ),
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_image_fprint(
+	          info_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+	remove(
+	 "phdi_test_tools_info_handle_names.xml" );
+	remove(
+	 "phdi_test_tools_info_handle_names.log" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	remove(
+	 "phdi_test_tools_info_handle_names.xml" );
+	remove(
+	 "phdi_test_tools_info_handle_names.log" );
+
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -800,6 +1420,19 @@ int main(
 	 "info_handle_signal_abort",
 	 phdi_test_tools_info_handle_signal_abort );
 
+	PHDI_TEST_RUN(
+	 "info_handle_image_fprint invalid name",
+	 phdi_test_tools_info_handle_fprint_invalid_name );
+
+#if defined( HAVE_PHDI_TEST_RWLOCK )
+
+	PHDI_TEST_RUN_WITH_ARGS(
+	 "info_handle lock errors",
+	 phdi_test_tools_info_handle_lock_errors,
+	 source );
+
+#endif /* defined( HAVE_PHDI_TEST_RWLOCK ) */
+
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )
 
 	PHDI_TEST_RUN_WITH_ARGS(
@@ -808,6 +1441,19 @@ int main(
 	 source );
 
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
+
+	PHDI_TEST_RUN(
+	 "info_handle not opened",
+	 phdi_test_tools_info_handle_not_opened );
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	PHDI_TEST_RUN_WITH_ARGS(
+	 "info_handle_image_fprint memory errors",
+	 phdi_test_tools_info_handle_fprint_memory_errors,
+	 source );
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
 
 	if( created_fixture != 0 )
 	{
