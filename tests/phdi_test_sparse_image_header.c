@@ -452,6 +452,62 @@ int phdi_test_sparse_image_header_read_data(
 	libcerror_error_free(
 	 &error );
 
+	/* Test the number of sectors per allocation table value of the regular and extended signature
+	 */
+	if( memory_copy(
+	     invalid_data,
+	     phdi_test_sparse_image_header_data1,
+	     64 ) == NULL )
+	{
+		goto on_error;
+	}
+	result = libphdi_sparse_image_header_read_data(
+	          sparse_image_header,
+	          invalid_data,
+	          64,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	PHDI_TEST_ASSERT_EQUAL_UINT32(
+	 "sparse_image_header->sectors_per_allocation_table_value",
+	 sparse_image_header->sectors_per_allocation_table_value,
+	 (uint32_t) 1 );
+
+	if( memory_copy(
+	     invalid_data,
+	     "WithouFreSpacExt",
+	     16 ) == NULL )
+	{
+		goto on_error;
+	}
+	result = libphdi_sparse_image_header_read_data(
+	          sparse_image_header,
+	          invalid_data,
+	          64,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	PHDI_TEST_ASSERT_EQUAL_UINT32(
+	 "sparse_image_header->sectors_per_allocation_table_value",
+	 sparse_image_header->sectors_per_allocation_table_value,
+	 (uint32_t) 2048 );
+
 	/* Test with unsupported format version
 	 */
 	if( memory_copy(

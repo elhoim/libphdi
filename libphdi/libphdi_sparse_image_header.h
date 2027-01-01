@@ -51,6 +51,10 @@ struct libphdi_sparse_image_header
 	/* The data start sector
 	 */
 	uint32_t data_start_sector;
+
+	/* The number of sectors per allocation table entry value
+	 */
+	uint32_t sectors_per_allocation_table_value;
 };
 
 int libphdi_sparse_image_header_initialize(
