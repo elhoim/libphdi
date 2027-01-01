@@ -86,6 +86,7 @@ phdi_test_block_descriptor_LDADD = \
 
 phdi_test_block_tree_SOURCES = \
 	phdi_test_block_tree.c \
+	phdi_test_libcdata.h \
 	phdi_test_libcerror.h \
 	phdi_test_libphdi.h \
 	phdi_test_macros.h \
@@ -98,6 +99,7 @@ phdi_test_block_tree_LDADD = \
 
 phdi_test_block_tree_node_SOURCES = \
 	phdi_test_block_tree_node.c \
+	phdi_test_libcdata.h \
 	phdi_test_libcerror.h \
 	phdi_test_libphdi.h \
 	phdi_test_macros.h \
@@ -105,6 +107,7 @@ phdi_test_block_tree_node_SOURCES = \
 	phdi_test_unused.h
 
 phdi_test_block_tree_node_LDADD = \
+	@LIBCDATA_LIBADD@ \
 	../libphdi/libphdi.la \
 	@LIBCERROR_LIBADD@
 
@@ -503,6 +506,7 @@ phdi_test_tools_mount_fuse_SOURCES = \
 	../phditools/mount_file_system.c ../phditools/mount_file_system.h \
 	../phditools/mount_fuse.c ../phditools/mount_fuse.h \
 	../phditools/mount_handle.c ../phditools/mount_handle.h \
+	phdi_test_libcdata.h \
 	phdi_test_libcerror.h \
 	phdi_test_libphdi.h \
 	phdi_test_macros.h \
