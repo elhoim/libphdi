@@ -32,6 +32,7 @@
 #include "phdi_test_libphdi.h"
 #include "phdi_test_macros.h"
 #include "phdi_test_memory.h"
+#include "phdi_test_rwlock.h"
 #include "phdi_test_unused.h"
 
 #include "../libphdi/libphdi_definitions.h"
@@ -302,6 +303,289 @@ on_error:
 	}
 	return( 0 );
 }
+
+#if defined( HAVE_PHDI_TEST_RWLOCK )
+
+/* Calls a getter function of the extent descriptor
+ * Returns the result of the function
+ */
+static int phdi_test_extent_descriptor_call_getter(
+            libphdi_extent_descriptor_t *extent_descriptor,
+            int function_index,
+            libcerror_error_t **error )
+{
+	libphdi_image_descriptor_t *image_descriptor = NULL;
+	size64_t size                                = 0;
+	off64_t offset                               = 0;
+	int value                                    = 0;
+	int result                                   = 0;
+
+	switch( function_index )
+	{
+		case 0:
+			result = libphdi_extent_descriptor_get_range(
+			          extent_descriptor,
+			          &offset,
+			          &size,
+			          error );
+			break;
+
+		case 1:
+			result = libphdi_extent_descriptor_get_number_of_images(
+			          extent_descriptor,
+			          &value,
+			          error );
+			break;
+
+		case 2:
+			result = libphdi_extent_descriptor_get_image_descriptor_by_index(
+			          extent_descriptor,
+			          0,
+			          &image_descriptor,
+			          error );
+			break;
+
+		default:
+			result = 0;
+			break;
+	}
+	if( image_descriptor != NULL )
+	{
+		libphdi_image_descriptor_free(
+		 &image_descriptor,
+		 NULL );
+	}
+	return( result );
+}
+
+/* Tests the libphdi_extent_descriptor functions with the read/write lock failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_extent_descriptor_lock_errors(
+     void )
+{
+	libcdata_array_t *image_values_array           = NULL;
+	libcerror_error_t *error                       = NULL;
+	libphdi_extent_descriptor_t *extent_descriptor = NULL;
+	libphdi_extent_values_t *extent_values         = NULL;
+	libphdi_image_values_t *image_values           = NULL;
+	int entry_index                                = 0;
+	int function_index                             = 0;
+	int lock_index                                 = 0;
+	int number_of_images                           = 0;
+	int result                                     = 0;
+
+	result = libphdi_extent_values_initialize(
+	          &extent_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_image_values_initialize(
+	          &image_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_append_entry(
+	          extent_values->image_values_array,
+	          &entry_index,
+	          (intptr_t *) image_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	image_values = NULL;
+
+	/* The number of images cannot be determined without an image values array
+	 */
+	result = libphdi_extent_descriptor_initialize(
+	          &extent_descriptor,
+	          extent_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	image_values_array                = extent_values->image_values_array;
+	extent_values->image_values_array = NULL;
+
+	result = libphdi_extent_descriptor_get_number_of_images(
+	          extent_descriptor,
+	          &number_of_images,
+	          &error );
+
+	extent_values->image_values_array = image_values_array;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_extent_descriptor_free(
+	          &extent_descriptor,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* lock_index: 0 = grabbing the lock fails, 1 = releasing the lock fails
+	 */
+	for( function_index = 0;
+	     function_index < 3;
+	     function_index++ )
+	{
+		for( lock_index = 0;
+		     lock_index < 2;
+		     lock_index++ )
+		{
+			result = libphdi_extent_descriptor_initialize(
+			          &extent_descriptor,
+			          extent_values,
+			          &error );
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			if( lock_index == 0 )
+			{
+				phdi_test_pthread_rwlock_rdlock_attempts_before_fail = 0;
+			}
+			else
+			{
+				phdi_test_pthread_rwlock_unlock_attempts_before_fail = 0;
+			}
+			result = phdi_test_extent_descriptor_call_getter(
+			          extent_descriptor,
+			          function_index,
+			          &error );
+
+			phdi_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+			phdi_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			PHDI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+
+			result = libphdi_extent_descriptor_free(
+			          &extent_descriptor,
+			          &error );
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+	}
+	/* Freeing the lock fails
+	 */
+	result = libphdi_extent_descriptor_initialize(
+	          &extent_descriptor,
+	          extent_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	phdi_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = libphdi_extent_descriptor_free(
+	          &extent_descriptor,
+	          &error );
+
+	phdi_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "extent_descriptor",
+	 extent_descriptor );
+
+	result = libphdi_extent_values_free(
+	          &extent_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	phdi_test_pthread_rwlock_rdlock_attempts_before_fail  = -1;
+	phdi_test_pthread_rwlock_unlock_attempts_before_fail  = -1;
+	phdi_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( extent_descriptor != NULL )
+	{
+		libphdi_extent_descriptor_free(
+		 &extent_descriptor,
+		 NULL );
+	}
+	if( image_values != NULL )
+	{
+		libphdi_image_values_free(
+		 &image_values,
+		 NULL );
+	}
+	if( extent_values != NULL )
+	{
+		libphdi_extent_values_free(
+		 &extent_values,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_PHDI_TEST_RWLOCK ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
@@ -673,6 +957,14 @@ int main(
 	PHDI_TEST_UNREFERENCED_PARAMETER( argv )
 
 #if defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT )
+
+#if defined( HAVE_PHDI_TEST_RWLOCK )
+
+	PHDI_TEST_RUN(
+	 "libphdi_extent_descriptor lock errors",
+	 phdi_test_extent_descriptor_lock_errors );
+
+#endif /* defined( HAVE_PHDI_TEST_RWLOCK ) */
 
 	PHDI_TEST_RUN(
 	 "libphdi_extent_descriptor_initialize",

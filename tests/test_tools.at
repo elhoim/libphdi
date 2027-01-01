@@ -281,7 +281,7 @@ SETUP_HELPER_FUNCTIONS
 
 RUN_TEST_BINARIES(
   [SKIP_TOOLS_TESTS],
-  [tools_byte_size_string tools_getopt tools_info_handle tools_mount_file_entry tools_mount_file_system tools_mount_handle tools_output tools_signal])
+  [tools_byte_size_string tools_getopt tools_info_handle tools_mount_file_entry tools_mount_file_system tools_mount_fuse tools_mount_handle tools_output tools_signal])
 
 RUN_TEST_BINARIES_WITH_INPUT(
   [SKIP_TOOLS_TESTS],
@@ -400,3 +400,118 @@ RUN_TEST_PHDITOOL_ONLY_STATUS(
   [-v],
   [0],
   test_inputs_phdiinfo)
+
+dnl Writes a disk descriptor file of a fixed disk of 4 sectors
+dnl Arguments:
+dnl   name
+m4_define([WRITE_TEST_DESCRIPTOR],
+  [AT_DATA([DiskDescriptor.xml],
+[<?xml version='1.0' encoding='UTF-8'?>
+<Parallels_disk_image Version="1.0">
+    <Disk_Parameters>
+        <Disk_size>4</Disk_size>
+        <Name>$1</Name>
+    </Disk_Parameters>
+    <StorageData>
+        <Storage>
+            <Start>0</Start>
+            <End>4</End>
+            <Blocksize>2048</Blocksize>
+            <Image>
+                <GUID>{5fbaabe3-6958-40ff-92a7-860e329aab41}</GUID>
+                <Type>Plain</Type>
+                <File>plain.hds</File>
+            </Image>
+        </Storage>
+    </StorageData>
+    <Snapshots>
+        <Shot>
+            <GUID>{5fbaabe3-6958-40ff-92a7-860e329aab41}</GUID>
+            <ParentGUID>{00000000-0000-0000-0000-000000000000}</ParentGUID>
+        </Shot>
+    </Snapshots>
+</Parallels_disk_image>
+])])
+
+dnl Tests phdiinfo with a generated disk descriptor file.
+m4_foreach_w(
+  [option],
+  [--  -v],
+  [AT_SETUP([phdiinfo with generated input and argument: option])
+
+  AT_SKIP_IF(
+    [test -n "${SKIP_TOOLS_TESTS}" || test -n "${SKIP_TOOLS_END_TO_END_TESTS}"])
+
+  WRITE_TEST_DESCRIPTOR([test_disk])
+
+  AT_CHECK(
+    [ath_fn_run_phditools_binary phdiinfo option DiskDescriptor.xml],
+    [0],
+    [stdout],
+    [ignore])
+
+  AT_CHECK(
+    [grep "Media size" stdout | grep "2048 bytes"],
+    [0],
+    [ignore])
+
+  AT_CHECK(
+    [grep "test_disk" stdout],
+    [0],
+    [ignore])
+
+  AT_CLEANUP])
+
+AT_SETUP([phdiinfo with disk name that cannot be printed])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}" || test -n "${SKIP_TOOLS_END_TO_END_TESTS}"])
+
+WRITE_TEST_DESCRIPTOR([NAME])
+
+dnl Replace the name by a byte that is not valid UTF-8
+AT_CHECK(
+  [LC_ALL=C sed "s/NAME/`printf '\200'`/" DiskDescriptor.xml > invalid.xml])
+
+AT_CHECK(
+  [ath_fn_run_phditools_binary phdiinfo invalid.xml],
+  [1],
+  [ignore],
+  [stderr])
+
+AT_CHECK(
+  [grep "Unable to print image information" stderr],
+  [0],
+  [ignore])
+
+AT_CLEANUP
+
+dnl Tests the error paths of phdimount after the source has been opened. The mount
+dnl point does not exist so that nothing is mounted. Dokan does not fail on this.
+m4_foreach_w(
+  [options],
+  [--  -v  -Xro  -Xunsupported_option],
+  [AT_SETUP([phdimount with missing mount point and argument: options])
+
+  AT_SKIP_IF(
+    [test -n "${SKIP_TOOLS_TESTS}" || test -n "${SKIP_TOOLS_END_TO_END_TESTS}"])
+
+  AT_SKIP_IF([test -x "$abs_top_builddir/phditools/phdimount.exe"])
+
+  WRITE_TEST_DESCRIPTOR([test_disk])
+
+  AT_CHECK([dd if=/dev/zero of=plain.hds bs=512 count=4 2> /dev/null])
+
+  AT_CHECK(
+    [ath_fn_run_phditools_binary phdimount options DiskDescriptor.xml missing_directory/mount_point],
+    [1],
+    [ignore],
+    [stderr])
+
+  dnl The source has been opened, hence the exit status is that of mounting
+  AT_CHECK(
+    [grep "Unable to open source image" stderr],
+    [1],
+    [ignore])
+
+  AT_CLEANUP])

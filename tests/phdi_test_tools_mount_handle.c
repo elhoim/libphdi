@@ -33,11 +33,14 @@
 
 #include "phdi_test_getopt.h"
 #include "phdi_test_libcerror.h"
+#include "phdi_test_libphdi.h"
 #include "phdi_test_macros.h"
+#include "phdi_test_rwlock.h"
 #include "phdi_test_memory.h"
 #include "phdi_test_unused.h"
 
 #include "../phditools/mount_file_entry.h"
+#include "../phditools/mount_file_system.h"
 #include "../phditools/mount_handle.h"
 
 /* Creates synthetic disk XML and sparse image files for mount_handle tests
@@ -832,6 +835,311 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_handle functions with failing input handles
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_tools_mount_handle_input_errors(
+     void )
+{
+	const char *xml_data =
+		"<Parallels_disk_image>\n"
+		"<Disk_Parameters><Disk_size>4</Disk_size></Disk_Parameters>\n"
+		"<StorageData><Storage><Start>0</Start><End>4</End>\n"
+		"<Image><GUID>{5fbaabe3-6958-40ff-92a7-860e329aab41}</GUID><Type>Plain</Type>\n"
+		"<File>phdi_test_mh_missing.hds</File></Image>\n"
+		"</Storage></StorageData>\n"
+		"<Snapshots><Shot><GUID>{5fbaabe3-6958-40ff-92a7-860e329aab41}</GUID></Shot></Snapshots>\n"
+		"</Parallels_disk_image>\n";
+
+	FILE *file_stream                = NULL;
+	libcdata_array_t *handles_array  = NULL;
+	libcerror_error_t *error         = NULL;
+	libphdi_handle_t *phdi_handle    = NULL;
+	mount_file_entry_t *file_entry   = NULL;
+	mount_file_system_t *file_system = NULL;
+	mount_handle_t *mount_handle     = NULL;
+	size_t write_count               = 0;
+	size_t xml_length                = 0;
+	int result                       = 0;
+
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The extent data file is missing
+	 */
+	file_stream = file_stream_open(
+	               "phdi_test_mh_missing.xml",
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	xml_length = narrow_string_length(
+	              xml_data );
+
+	write_count = file_stream_write(
+	               file_stream,
+	               xml_data,
+	               xml_length );
+
+	PHDI_TEST_ASSERT_EQUAL_SIZE(
+	 "write_count",
+	 write_count,
+	 xml_length );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = mount_handle_open(
+	          mount_handle,
+	          _SYSTEM_STRING( "phdi_test_mh_missing.xml" ),
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* The handle cannot be added to the file system
+	 */
+	handles_array                            = mount_handle->file_system->handles_array;
+	mount_handle->file_system->handles_array = NULL;
+
+	result = mount_handle_open(
+	          mount_handle,
+	          _SYSTEM_STRING( "phdi_test_mh_fixture.xml" ),
+	          &error );
+
+	mount_handle->file_system->handles_array = handles_array;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* An input handle that was already closed
+	 */
+	result = mount_handle_open(
+	          mount_handle,
+	          _SYSTEM_STRING( "phdi_test_mh_fixture.xml" ),
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_get_handle_by_index(
+	          mount_handle->file_system,
+	          0,
+	          &phdi_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_handle_close(
+	          phdi_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Without a file system there are no file entries
+	 */
+	file_system               = mount_handle->file_system;
+	mount_handle->file_system = NULL;
+
+	result = mount_handle_get_file_entry_by_path(
+	          mount_handle,
+	          _SYSTEM_STRING( "/" ),
+	          &file_entry,
+	          &error );
+
+	mount_handle->file_system = file_system;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "file_entry",
+	 file_entry );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	remove(
+	 "phdi_test_mh_missing.xml" );
+
+	return( 1 );
+
+on_error:
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( mount_handle != NULL )
+	{
+		mount_handle_free(
+		 &mount_handle,
+		 NULL );
+	}
+	remove(
+	 "phdi_test_mh_missing.xml" );
+
+	return( 0 );
+}
+
+#if defined( HAVE_PHDI_TEST_RWLOCK )
+
+/* Tests the mount_handle_close function with an input handle that cannot be freed
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_tools_mount_handle_close_free_error(
+     void )
+{
+	libcerror_error_t *error     = NULL;
+	mount_handle_t *mount_handle = NULL;
+	int result                   = 0;
+
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_open(
+	          mount_handle,
+	          _SYSTEM_STRING( "phdi_test_mh_fixture.xml" ),
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	phdi_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	phdi_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	phdi_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( mount_handle != NULL )
+	{
+		mount_handle_free(
+		 &mount_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_PHDI_TEST_RWLOCK ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -892,6 +1200,20 @@ int main(
 
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )
 
+	if( created_fixture != 0 )
+	{
+		PHDI_TEST_RUN(
+		 "mount_handle input errors",
+		 phdi_test_tools_mount_handle_input_errors );
+
+#if defined( HAVE_PHDI_TEST_RWLOCK )
+
+		PHDI_TEST_RUN(
+		 "mount_handle_close free error",
+		 phdi_test_tools_mount_handle_close_free_error );
+
+#endif /* defined( HAVE_PHDI_TEST_RWLOCK ) */
+	}
 	PHDI_TEST_RUN_WITH_ARGS(
 	 "mount_handle_operations",
 	 phdi_test_tools_mount_handle_operations,

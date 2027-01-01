@@ -1826,6 +1826,455 @@ on_error:
 
 #endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
 
+/* Tests the libphdi_data_files_get_extent_data_file_path function with a codepage other than UTF-8
+ * and an image filename that contains directories
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_data_files_get_extent_data_file_path_codepage(
+     void )
+{
+	uint8_t filename[ 32 ];
+
+	libcerror_error_t *error             = NULL;
+	libphdi_data_files_t *data_files     = NULL;
+	libphdi_image_values_t *image_values = NULL;
+	char *path                           = NULL;
+	void *memcpy_result                  = NULL;
+	size_t filename_size                 = 0;
+	size_t path_size                     = 0;
+	int codepage                         = 0;
+	int result                           = 0;
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+	int function_index                   = 0;
+	int test_finished                    = 0;
+	int test_number                      = 0;
+#endif
+
+	/* Initialize test
+	 */
+	result = libphdi_data_files_initialize(
+	          &data_files,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_image_values_initialize(
+	          &image_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The filename is "directory/\xc3\xa9.hds" where the directory separator is platform specific
+	 */
+	memcpy_result = memory_copy(
+	                 filename,
+	                 "directory/\xc3\xa9.hds",
+	                 16 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	filename[ 9 ] = (uint8_t) LIBCPATH_SEPARATOR;
+
+	result = libphdi_image_values_set_filename(
+	          image_values,
+	          filename,
+	          16,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_get_codepage(
+	          &codepage,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_set_codepage(
+	          LIBPHDI_CODEPAGE_WINDOWS_1252,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test regular cases - the directories are removed and the name is converted to the codepage
+	 */
+	result = libphdi_data_files_get_extent_data_file_path(
+	          data_files,
+	          image_values,
+	          &path,
+	          &path_size,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	PHDI_TEST_ASSERT_EQUAL_SIZE(
+	 "path_size",
+	 path_size,
+	 (size_t) 6 );
+
+	result = memory_compare(
+	          path,
+	          "\xe9.hds",
+	          6 );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	memory_free(
+	 path );
+
+	path = NULL;
+
+	/* Test error cases - the filename is not valid UTF-8
+	 */
+	image_values->filename[ 0 ] = 0x80;
+	image_values->filename[ 9 ] = 0x80;
+
+	result = libphdi_data_files_get_extent_data_file_path(
+	          data_files,
+	          image_values,
+	          &path,
+	          &path_size,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "path",
+	 path );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Without a data files path there is no path to retrieve
+	 */
+	result = libphdi_data_files_get_path_size(
+	          data_files,
+	          &path_size,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libphdi_data_files_get_path(
+	          data_files,
+	          (char *) filename,
+	          32,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	phdi_test_memcpy_attempts_before_fail = 0;
+
+	result = libphdi_data_files_set_path(
+	          data_files,
+	          "directory",
+	          9,
+	          &error );
+
+	if( phdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		phdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_IS_NULL(
+		 "data_files->path",
+		 data_files->path );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
+	/* A filename without a size
+	 */
+	filename_size               = image_values->filename_size;
+	image_values->filename_size = 0;
+
+	result = libphdi_data_files_get_extent_data_file_path(
+	          data_files,
+	          image_values,
+	          &path,
+	          &path_size,
+	          &error );
+
+	image_values->filename_size = filename_size;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	/* Every call is repeated with a later call failing until no call fails
+	 */
+	image_values->filename[ 0 ] = (uint8_t) 'd';
+	image_values->filename[ 9 ] = (uint8_t) LIBCPATH_SEPARATOR;
+
+	for( function_index = 0;
+	     function_index < 2;
+	     function_index++ )
+	{
+		test_finished = 0;
+
+		for( test_number = 0;
+		     ( test_finished == 0 ) && ( test_number < 32 );
+		     test_number++ )
+		{
+			if( function_index == 0 )
+			{
+				phdi_test_malloc_attempts_before_fail = test_number;
+			}
+			else
+			{
+				phdi_test_memcpy_attempts_before_fail = test_number;
+			}
+			result = libphdi_data_files_get_extent_data_file_path(
+			          data_files,
+			          image_values,
+			          &path,
+			          &path_size,
+			          &error );
+
+			if( ( phdi_test_malloc_attempts_before_fail != -1 )
+			 || ( phdi_test_memcpy_attempts_before_fail != -1 ) )
+			{
+				phdi_test_malloc_attempts_before_fail = -1;
+				phdi_test_memcpy_attempts_before_fail = -1;
+
+				test_finished = 1;
+
+				PHDI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				memory_free(
+				 path );
+
+				path = NULL;
+			}
+			else
+			{
+				PHDI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				PHDI_TEST_ASSERT_IS_NULL(
+				 "path",
+				 path );
+
+				PHDI_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+		}
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "test_finished",
+		 test_finished,
+		 1 );
+	}
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
+	/* An image without a filename
+	 */
+	memory_free(
+	 image_values->filename );
+
+	image_values->filename      = NULL;
+	image_values->filename_size = 0;
+
+	result = libphdi_data_files_get_extent_data_file_path(
+	          data_files,
+	          image_values,
+	          &path,
+	          &path_size,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "path",
+	 path );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_PHDI_TEST_MEMORY ) && !defined( HAVE_WIDE_SYSTEM_CHARACTER )
+
+	result = libphdi_data_files_set_path(
+	          data_files,
+	          "directory",
+	          9,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	phdi_test_memcpy_attempts_before_fail = 0;
+
+	result = libphdi_data_files_get_path(
+	          data_files,
+	          (char *) filename,
+	          32,
+	          &error );
+
+	if( phdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		phdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) && !defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
+
+	/* Clean up
+	 */
+	result = libphdi_set_codepage(
+	          codepage,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_image_values_free(
+	          &image_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_data_files_free(
+	          &data_files,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+#if defined( HAVE_PHDI_TEST_MEMORY )
+	phdi_test_malloc_attempts_before_fail = -1;
+	phdi_test_memcpy_attempts_before_fail = -1;
+#endif
+	libphdi_set_codepage(
+	 codepage,
+	 NULL );
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( path != NULL )
+	{
+		memory_free(
+		 path );
+	}
+	if( image_values != NULL )
+	{
+		libphdi_image_values_free(
+		 &image_values,
+		 NULL );
+	}
+	if( data_files != NULL )
+	{
+		libphdi_data_files_free(
+		 &data_files,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* Tests the libphdi_data_files_set_path function
  * Returns 1 if successful or 0 if not
  */
@@ -2554,6 +3003,10 @@ int main(
 	PHDI_TEST_RUN(
 	 "libphdi_data_files_get_path",
 	 phdi_test_data_files_get_path );
+
+	PHDI_TEST_RUN(
+	 "libphdi_data_files_get_extent_data_file_path codepage",
+	 phdi_test_data_files_get_extent_data_file_path_codepage );
 
 	PHDI_TEST_RUN(
 	 "libphdi_data_files_set_path",

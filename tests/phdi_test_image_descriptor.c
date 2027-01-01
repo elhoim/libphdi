@@ -31,6 +31,7 @@
 #include "phdi_test_libphdi.h"
 #include "phdi_test_macros.h"
 #include "phdi_test_memory.h"
+#include "phdi_test_rwlock.h"
 #include "phdi_test_unused.h"
 
 #include "../libphdi/libphdi_definitions.h"
@@ -300,6 +301,223 @@ on_error:
 	}
 	return( 0 );
 }
+
+#if defined( HAVE_PHDI_TEST_RWLOCK )
+
+/* Calls a getter function of the image descriptor
+ * Returns the result of the function
+ */
+static int phdi_test_image_descriptor_call_getter(
+            libphdi_image_descriptor_t *image_descriptor,
+            int function_index,
+            libcerror_error_t **error )
+{
+	uint8_t utf8_string[ 32 ];
+	uint16_t utf16_string[ 32 ];
+
+	size_t string_size = 0;
+	int value          = 0;
+	int result         = 0;
+
+	switch( function_index )
+	{
+		case 0:
+			result = libphdi_image_descriptor_get_type(
+			          image_descriptor,
+			          &value,
+			          error );
+			break;
+
+		case 1:
+			result = libphdi_image_descriptor_get_utf8_filename_size(
+			          image_descriptor,
+			          &string_size,
+			          error );
+			break;
+
+		case 2:
+			result = libphdi_image_descriptor_get_utf8_filename(
+			          image_descriptor,
+			          utf8_string,
+			          32,
+			          error );
+			break;
+
+		case 3:
+			result = libphdi_image_descriptor_get_utf16_filename_size(
+			          image_descriptor,
+			          &string_size,
+			          error );
+			break;
+
+		case 4:
+			result = libphdi_image_descriptor_get_utf16_filename(
+			          image_descriptor,
+			          utf16_string,
+			          32,
+			          error );
+			break;
+
+		default:
+			result = 0;
+			break;
+	}
+	return( result );
+}
+
+/* Tests the libphdi_image_descriptor functions with the read/write lock failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_image_descriptor_lock_errors(
+     void )
+{
+	libcerror_error_t *error                     = NULL;
+	libphdi_image_descriptor_t *image_descriptor = NULL;
+	libphdi_image_values_t *image_values         = NULL;
+	int function_index                           = 0;
+	int lock_index                               = 0;
+	int result                                   = 0;
+
+	result = libphdi_image_values_initialize(
+	          &image_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* lock_index: 0 = grabbing the lock fails, 1 = releasing the lock fails
+	 */
+	for( function_index = 0;
+	     function_index < 5;
+	     function_index++ )
+	{
+		for( lock_index = 0;
+		     lock_index < 2;
+		     lock_index++ )
+		{
+			result = libphdi_image_descriptor_initialize(
+			          &image_descriptor,
+			          image_values,
+			          &error );
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			if( lock_index == 0 )
+			{
+				phdi_test_pthread_rwlock_rdlock_attempts_before_fail = 0;
+			}
+			else
+			{
+				phdi_test_pthread_rwlock_unlock_attempts_before_fail = 0;
+			}
+			result = phdi_test_image_descriptor_call_getter(
+			          image_descriptor,
+			          function_index,
+			          &error );
+
+			phdi_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+			phdi_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			PHDI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+
+			result = libphdi_image_descriptor_free(
+			          &image_descriptor,
+			          &error );
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+	}
+	/* Freeing the lock fails
+	 */
+	result = libphdi_image_descriptor_initialize(
+	          &image_descriptor,
+	          image_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	phdi_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = libphdi_image_descriptor_free(
+	          &image_descriptor,
+	          &error );
+
+	phdi_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "image_descriptor",
+	 image_descriptor );
+
+	result = libphdi_image_values_free(
+	          &image_values,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	phdi_test_pthread_rwlock_rdlock_attempts_before_fail  = -1;
+	phdi_test_pthread_rwlock_unlock_attempts_before_fail  = -1;
+	phdi_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( image_descriptor != NULL )
+	{
+		libphdi_image_descriptor_free(
+		 &image_descriptor,
+		 NULL );
+	}
+	if( image_values != NULL )
+	{
+		libphdi_image_values_free(
+		 &image_values,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_PHDI_TEST_RWLOCK ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
@@ -811,6 +1029,14 @@ int main(
 	PHDI_TEST_UNREFERENCED_PARAMETER( argv )
 
 #if defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT )
+
+#if defined( HAVE_PHDI_TEST_RWLOCK )
+
+	PHDI_TEST_RUN(
+	 "libphdi_image_descriptor lock errors",
+	 phdi_test_image_descriptor_lock_errors );
+
+#endif /* defined( HAVE_PHDI_TEST_RWLOCK ) */
 
 	PHDI_TEST_RUN(
 	 "libphdi_image_descriptor_initialize",

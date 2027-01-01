@@ -506,6 +506,176 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the phditools getopt functions with values at the limits
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_tools_getopt_limits(
+     void )
+{
+	system_character_t options_string[ 4 ];
+	char buffer[ 2048 ];
+
+	static const phditools_option_t long_options[] =
+	{
+		{ 'a', "first_argument_with_a_very_long_name", "first option" },
+		{ 'b', "second_argument_with_a_very_long_name", "second option" },
+		{ 'c', NULL, "third option" },
+		{ 0, "a_positional_argument_with_a_name_that_is_longer_than_a_line_of_eighty_characters_of_the_usage", "source" }
+	};
+
+	FILE *file_stream          = NULL;
+	char *search_result        = NULL;
+	size_t options_string_size = 0;
+	size_t read_count          = 0;
+	int result                 = 0;
+
+	/* Nothing is written past the end of an options string that is too small, which needs 4 characters
+	 */
+	for( options_string_size = 1;
+	     options_string_size < 4;
+	     options_string_size++ )
+	{
+		options_string[ options_string_size ] = (system_character_t) 'z';
+
+		result = phditools_getopt_get_options_string(
+		          phdi_test_tools_getopt_options,
+		          4,
+		          options_string,
+		          options_string_size );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "options_string[ options_string_size ]",
+		 (int) options_string[ options_string_size ],
+		 (int) 'z' );
+	}
+	file_stream = file_stream_open(
+	               "phdi_test_tools_getopt_limits.log",
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	/* Nothing is printed for an unsupported line length or start index
+	 */
+	phditools_getopt_wrapped_fprint(
+	 file_stream,
+	 0,
+	 0,
+	 "",
+	 "ignored",
+	 7 );
+
+	phditools_getopt_wrapped_fprint(
+	 file_stream,
+	 10,
+	 -1,
+	 "",
+	 "ignored",
+	 7 );
+
+	phditools_getopt_wrapped_fprint(
+	 file_stream,
+	 10,
+	 10,
+	 "",
+	 "ignored",
+	 7 );
+
+	/* The usage is wrapped if the options do not fit on a line
+	 */
+	phditools_getopt_usage_fprint(
+	 file_stream,
+	 "phditest",
+	 NULL,
+	 long_options,
+	 4 );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	file_stream = file_stream_open(
+	               "phdi_test_tools_getopt_limits.log",
+	               FILE_STREAM_BINARY_OPEN_READ );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	read_count = file_stream_read(
+	              file_stream,
+	              buffer,
+	              sizeof( buffer ) - 1 );
+
+	buffer[ read_count ] = 0;
+
+	result = narrow_string_compare(
+	          buffer,
+	          "Usage: phditest [ -a first_argument_with_a_very_long_name ]\n                [ -b ",
+	          81 );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	search_result = narrow_string_search_string(
+	                 buffer,
+	                 "]\n                [ -c ]",
+	                 read_count );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "search_result",
+	 search_result );
+
+	search_result = narrow_string_search_string(
+	                 buffer,
+	                 "\n                a_positional_argument",
+	                 read_count );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "search_result",
+	 search_result );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	remove(
+	 "phdi_test_tools_getopt_limits.log" );
+
+	return( 1 );
+
+on_error:
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	remove(
+	 "phdi_test_tools_getopt_limits.log" );
+
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -532,6 +702,10 @@ int main(
 	PHDI_TEST_RUN(
 	 "phditools_getopt_usage_fprint",
 	 phdi_test_tools_getopt_usage_fprint );
+
+	PHDI_TEST_RUN(
+	 "phditools_getopt limits",
+	 phdi_test_tools_getopt_limits );
 
 	return( EXIT_SUCCESS );
 

@@ -35,6 +35,7 @@
 #include <stdlib.h>
 #endif
 
+#include "phdi_test_function_hooks.h"
 #include "phdi_test_libcerror.h"
 #include "phdi_test_macros.h"
 #include "phdi_test_unused.h"
@@ -352,6 +353,74 @@ on_error:
 	return( 0 );
 }
 
+#if defined( PHDI_TEST_FUNCTION_HOOKS ) && !defined( __BORLANDC__ )
+
+/* Tests the phditools_output_initialize function with setvbuf failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_tools_output_initialize_errors(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+
+	/* Setting the mode of stdout or of stderr fails
+	 */
+	phdi_test_setvbuf_attempts_before_fail = 0;
+
+	result = phditools_output_initialize(
+	          _IONBF,
+	          &error );
+
+	phdi_test_setvbuf_attempts_before_fail = -1;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	phdi_test_setvbuf_attempts_before_fail = 1;
+
+	result = phditools_output_initialize(
+	          _IONBF,
+	          &error );
+
+	phdi_test_setvbuf_attempts_before_fail = -1;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	return( 1 );
+
+on_error:
+	phdi_test_setvbuf_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( PHDI_TEST_FUNCTION_HOOKS ) && !defined( __BORLANDC__ ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -378,6 +447,14 @@ int main(
 	PHDI_TEST_RUN(
 	 "phditools_output_version_fprint",
 	 phdi_test_tools_output_version_fprint );
+
+#if defined( PHDI_TEST_FUNCTION_HOOKS ) && !defined( __BORLANDC__ )
+
+	PHDI_TEST_RUN(
+	 "phditools_output_initialize errors",
+	 phdi_test_tools_output_initialize_errors );
+
+#endif /* defined( PHDI_TEST_FUNCTION_HOOKS ) && !defined( __BORLANDC__ ) */
 
 	return( EXIT_SUCCESS );
 

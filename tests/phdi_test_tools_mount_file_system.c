@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #endif
 
+#include "phdi_test_function_hooks.h"
 #include "phdi_test_libcerror.h"
 #include "phdi_test_libphdi.h"
 #include "phdi_test_macros.h"
@@ -1106,6 +1107,259 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_file_system functions with a missing handles array and failing memory functions
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_tools_mount_file_system_errors(
+     void )
+{
+#if defined( HAVE_PHDI_TEST_MEMORY )
+	system_character_t path[ 32 ];
+#endif
+	libcdata_array_t *handles_array  = NULL;
+	libcerror_error_t *error         = NULL;
+	mount_file_system_t *file_system = NULL;
+	int result                       = 0;
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+	int number_of_handles            = 0;
+	int test_number                  = 0;
+#endif
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	handles_array              = file_system->handles_array;
+	file_system->handles_array = NULL;
+
+	result = mount_file_system_signal_abort(
+	          file_system,
+	          &error );
+
+	file_system->handles_array = handles_array;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	/* Test mount_file_system_set_path_prefix with memcpy failing
+	 */
+	phdi_test_memcpy_attempts_before_fail = 0;
+
+	result = mount_file_system_set_path_prefix(
+	          file_system,
+	          _SYSTEM_STRING( "/phdi" ),
+	          6,
+	          &error );
+
+	if( phdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		phdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_IS_NULL(
+		 "file_system->path_prefix",
+		 file_system->path_prefix );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
+	result = mount_file_system_set_path_prefix(
+	          file_system,
+	          _SYSTEM_STRING( "/phdi" ),
+	          6,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	phdi_test_memcpy_attempts_before_fail = 0;
+
+	result = mount_file_system_get_path_from_handle_index(
+	          file_system,
+	          0,
+	          path,
+	          32,
+	          &error );
+
+	if( phdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		phdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Append handles until the array needs to be resized and the resize fails
+	 */
+	phdi_test_realloc_attempts_before_fail = 0;
+
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		result = mount_file_system_append_handle(
+		          file_system,
+		          (libphdi_handle_t *) path,
+		          &error );
+
+		if( result != 1 )
+		{
+			break;
+		}
+	}
+	if( phdi_test_realloc_attempts_before_fail != -1 )
+	{
+		phdi_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = mount_file_system_get_number_of_handles(
+		          file_system,
+		          &number_of_handles,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "number_of_handles",
+		 number_of_handles,
+		 test_number );
+	}
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+#if defined( HAVE_PHDI_TEST_MEMORY )
+	phdi_test_memcpy_attempts_before_fail  = -1;
+	phdi_test_realloc_attempts_before_fail = -1;
+#endif
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( PHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_CLOCK_GETTIME )
+
+/* Tests the mount_file_system_initialize function with clock_gettime failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_tools_mount_file_system_clock_error(
+     void )
+{
+	libcerror_error_t *error         = NULL;
+	mount_file_system_t *file_system = NULL;
+	int result                       = 0;
+
+	/* The current time cannot be retrieved
+	 */
+	phdi_test_clock_gettime_attempts_before_fail = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	phdi_test_clock_gettime_attempts_before_fail = -1;
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	PHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	PHDI_TEST_ASSERT_IS_NULL(
+	 "file_system",
+	 file_system );
+
+	return( 1 );
+
+on_error:
+	phdi_test_clock_gettime_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( PHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_CLOCK_GETTIME ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1136,6 +1390,18 @@ int main(
 	PHDI_TEST_RUN(
 	 "mount_file_system_handles",
 	 phdi_test_tools_mount_file_system_handles );
+
+	PHDI_TEST_RUN(
+	 "mount_file_system errors",
+	 phdi_test_tools_mount_file_system_errors );
+
+#if defined( PHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_CLOCK_GETTIME )
+
+	PHDI_TEST_RUN(
+	 "mount_file_system_initialize clock error",
+	 phdi_test_tools_mount_file_system_clock_error );
+
+#endif /* defined( PHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_CLOCK_GETTIME ) */
 
 	return( EXIT_SUCCESS );
 

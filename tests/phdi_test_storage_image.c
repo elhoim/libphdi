@@ -1135,6 +1135,429 @@ on_error:
 	return( 0 );
 }
 
+/* Tests reading an unsupported signature and invalid values in the block allocation table
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_storage_image_read_invalid_values(
+     void )
+{
+	uint8_t data[ 80 ];
+
+	libbfio_pool_t *file_io_pool           = NULL;
+	libcerror_error_t *error               = NULL;
+	libphdi_storage_image_t *storage_image = NULL;
+	void *memcpy_result                    = NULL;
+	int case_index                         = 0;
+	int result                             = 0;
+
+	/* case_index: 0 = unsupported signature, 1 = no allocation table entries,
+	 * 2 = number of sectors out of bounds, 3 = allocation table larger than the file,
+	 * 4 = allocation table entry outside the media size, 5 = no sectors
+	 */
+	for( case_index = 0;
+	     case_index < 6;
+	     case_index++ )
+	{
+		memcpy_result = memory_copy(
+		                 data,
+		                 phdi_test_storage_image_data1,
+		                 80 );
+
+		PHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "memcpy_result",
+		 memcpy_result );
+
+		if( case_index == 0 )
+		{
+			data[ 0 ] = 'X';
+		}
+		else if( case_index == 1 )
+		{
+			byte_stream_copy_from_uint32_little_endian(
+			 &( data[ 32 ] ),
+			 0 );
+		}
+		else if( case_index == 2 )
+		{
+			/* The size in bytes does not fit in 64 bits, its lower bits are those of 16 sectors
+			 */
+			byte_stream_copy_from_uint64_little_endian(
+			 &( data[ 36 ] ),
+			 ( (uint64_t) 1 << 55 ) + 16 );
+		}
+		else if( case_index == 3 )
+		{
+			byte_stream_copy_from_uint32_little_endian(
+			 &( data[ 32 ] ),
+			 5 );
+		}
+		else if( case_index == 4 )
+		{
+			byte_stream_copy_from_uint64_little_endian(
+			 &( data[ 36 ] ),
+			 (uint64_t) 4 );
+		}
+		else if( case_index == 5 )
+		{
+			byte_stream_copy_from_uint64_little_endian(
+			 &( data[ 36 ] ),
+			 (uint64_t) 0 );
+		}
+		result = libphdi_storage_image_initialize(
+		          &storage_image,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = phdi_test_storage_image_open_file_io_pool(
+		          &file_io_pool,
+		          data,
+		          80,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libphdi_storage_image_read_file_header(
+		          storage_image,
+		          file_io_pool,
+		          0,
+		          &error );
+
+		if( case_index == 0 )
+		{
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			PHDI_TEST_ASSERT_IS_NULL(
+			 "storage_image->sparse_image_header",
+			 storage_image->sparse_image_header );
+		}
+		else
+		{
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = libphdi_storage_image_read_block_allocation_table(
+			          storage_image,
+			          file_io_pool,
+			          0,
+			          &error );
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+		}
+		PHDI_TEST_ASSERT_IS_NULL(
+		 "storage_image->block_tree",
+		 storage_image->block_tree );
+
+		PHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libbfio_pool_free(
+		          &file_io_pool,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libphdi_storage_image_free(
+		          &storage_image,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	/* The block allocation table cannot be read without a file header
+	 */
+	result = libphdi_storage_image_initialize(
+	          &storage_image,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_storage_image_read_block_allocation_table(
+	          storage_image,
+	          file_io_pool,
+	          0,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libphdi_storage_image_free(
+	          &storage_image,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_pool != NULL )
+	{
+		libbfio_pool_free(
+		 &file_io_pool,
+		 NULL );
+	}
+	if( storage_image != NULL )
+	{
+		libphdi_storage_image_free(
+		 &storage_image,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+/* Tests reading the file header and block allocation table with memory allocations failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_storage_image_read_memory_errors(
+     void )
+{
+	libbfio_pool_t *file_io_pool           = NULL;
+	libcerror_error_t *error               = NULL;
+	libphdi_storage_image_t *storage_image = NULL;
+	int result                             = 0;
+	int test_finished                      = 0;
+	int test_number                        = 0;
+
+	/* Every read is repeated with a later allocation failing until no allocation fails
+	 */
+	for( test_number = 0;
+	     ( test_finished == 0 ) && ( test_number < 256 );
+	     test_number++ )
+	{
+		result = libphdi_storage_image_initialize(
+		          &storage_image,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = phdi_test_storage_image_open_file_io_pool(
+		          &file_io_pool,
+		          phdi_test_storage_image_data1,
+		          80,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		phdi_test_malloc_attempts_before_fail = test_number;
+
+		result = libphdi_storage_image_read_file_header(
+		          storage_image,
+		          file_io_pool,
+		          0,
+		          &error );
+
+		if( result == 1 )
+		{
+			result = libphdi_storage_image_read_block_allocation_table(
+			          storage_image,
+			          file_io_pool,
+			          0,
+			          &error );
+		}
+		if( phdi_test_malloc_attempts_before_fail != -1 )
+		{
+			phdi_test_malloc_attempts_before_fail = -1;
+
+			test_finished = 1;
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		else
+		{
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			PHDI_TEST_ASSERT_IS_NULL(
+			 "storage_image->block_tree",
+			 storage_image->block_tree );
+
+			PHDI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		result = libbfio_pool_free(
+		          &file_io_pool,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libphdi_storage_image_free(
+		          &storage_image,
+		          &error );
+
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "test_finished",
+	 test_finished,
+	 1 );
+
+	/* The memory range file IO handle fails to read the block allocation table if memcpy fails
+	 */
+	result = libphdi_storage_image_initialize(
+	          &storage_image,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = phdi_test_storage_image_open_file_io_pool(
+	          &file_io_pool,
+	          phdi_test_storage_image_data1,
+	          80,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_storage_image_read_file_header(
+	          storage_image,
+	          file_io_pool,
+	          0,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	phdi_test_memcpy_attempts_before_fail = 0;
+
+	result = libphdi_storage_image_read_block_allocation_table(
+	          storage_image,
+	          file_io_pool,
+	          0,
+	          &error );
+
+	if( phdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		phdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libbfio_pool_free(
+	          &file_io_pool,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libphdi_storage_image_free(
+	          &storage_image,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	phdi_test_malloc_attempts_before_fail = -1;
+	phdi_test_memcpy_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_pool != NULL )
+	{
+		libbfio_pool_free(
+		 &file_io_pool,
+		 NULL );
+	}
+	if( storage_image != NULL )
+	{
+		libphdi_storage_image_free(
+		 &storage_image,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -1173,6 +1596,18 @@ int main(
 	PHDI_TEST_RUN(
 	 "libphdi_storage_image_read_element_data",
 	 phdi_test_storage_image_read_element_data );
+
+	PHDI_TEST_RUN(
+	 "libphdi_storage_image_read_block_allocation_table invalid values",
+	 phdi_test_storage_image_read_invalid_values );
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	PHDI_TEST_RUN(
+	 "libphdi_storage_image_read memory errors",
+	 phdi_test_storage_image_read_memory_errors );
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 

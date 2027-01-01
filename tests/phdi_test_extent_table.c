@@ -960,6 +960,180 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+/* Tests initializing and appending extents with memory functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int phdi_test_extent_table_memory_errors(
+     void )
+{
+	libcerror_error_t *error             = NULL;
+	libphdi_extent_table_t *extent_table = NULL;
+	libphdi_io_handle_t *io_handle       = NULL;
+	int disk_type                        = 0;
+	int result                           = 0;
+	int test_finished                    = 0;
+	int test_number                      = 0;
+
+	result = libphdi_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( disk_type = LIBPHDI_DISK_TYPE_EXPANDING;
+	     disk_type <= LIBPHDI_DISK_TYPE_FIXED;
+	     disk_type++ )
+	{
+		test_finished = 0;
+
+		for( test_number = 0;
+		     ( test_finished == 0 ) && ( test_number < 128 );
+		     test_number++ )
+		{
+			result = libphdi_extent_table_initialize(
+			          &extent_table,
+			          &error );
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			phdi_test_malloc_attempts_before_fail = test_number;
+
+			result = libphdi_extent_table_initialize_extents(
+			          extent_table,
+			          io_handle,
+			          disk_type,
+			          &error );
+
+			if( result == 1 )
+			{
+				result = libphdi_extent_table_append_extent(
+				          extent_table,
+				          ( disk_type == LIBPHDI_DISK_TYPE_FIXED ) ? LIBPHDI_IMAGE_TYPE_PLAIN : LIBPHDI_IMAGE_TYPE_COMPRESSED,
+				          0,
+				          2048,
+				          0,
+				          2048,
+				          &error );
+			}
+			if( phdi_test_malloc_attempts_before_fail != -1 )
+			{
+				phdi_test_malloc_attempts_before_fail = -1;
+
+				test_finished = 1;
+
+				PHDI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+			else
+			{
+				PHDI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				PHDI_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+			result = libphdi_extent_table_free(
+			          &extent_table,
+			          &error );
+
+			PHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "test_finished",
+		 test_finished,
+		 1 );
+	}
+	/* Clearing the extent table fails
+	 */
+	result = libphdi_extent_table_initialize(
+	          &extent_table,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	phdi_test_memset_attempts_before_fail = 0;
+
+	result = libphdi_extent_table_free(
+	          &extent_table,
+	          &error );
+
+	if( phdi_test_memset_attempts_before_fail != -1 )
+	{
+		phdi_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		PHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		PHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libphdi_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	PHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	phdi_test_malloc_attempts_before_fail = -1;
+	phdi_test_memset_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( extent_table != NULL )
+	{
+		libphdi_extent_table_free(
+		 &extent_table,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libphdi_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -998,6 +1172,14 @@ int main(
 	PHDI_TEST_RUN(
 	 "libphdi_extent_table_append_and_get_extent",
 	 phdi_test_extent_table_append_and_get_extent );
+
+#if defined( HAVE_PHDI_TEST_MEMORY )
+
+	PHDI_TEST_RUN(
+	 "libphdi_extent_table memory errors",
+	 phdi_test_extent_table_memory_errors );
+
+#endif /* defined( HAVE_PHDI_TEST_MEMORY ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBPHDI_DLL_IMPORT ) */
 
